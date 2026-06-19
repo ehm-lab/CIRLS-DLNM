@@ -1,22 +1,27 @@
 ################################################################################
 # PROJECT PACKAGES
+# 
+# Only requires `pacman` to be installed
 ################################################################################
-pkgs <- c("pacman")
 
-lapply(pkgs, function(pkg) {
-  if (!require(pkg, character.only = TRUE)) {
-    install.packages(pkg, dependencies = TRUE)
-    library(pkg, character.only = TRUE)
-  }
-})
+#----- cirls package
 
-gh_pkgs <- "ehm-lab/ehmfuns"
+# At the moment, use the development version in GitHub
+pacman::p_load_gh("PierreMasselot/cirls")
 
-p_load_gh(gh_pkgs)
+#----- All other packages
 
-# ALSO
+# List of packages
+pkgs <- c(
+  # Analysis
+  "dlnm", "splines", 
+  
+  # Convenience
+  "tidyverse"
+  
+  # Plotting
+)
 
-# pacman::p_load(pkgs, character.only = TRUE)
+# Load (and install if not already done)
+pacman::p_load(pkgs, character.only = TRUE)
 
-# potential to print names of loaded packages
-rm(pkgs,gh_pkgs)
