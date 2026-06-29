@@ -17,7 +17,7 @@ pkgs <- c(
   "dlnm", "splines", 
   
   # Convenience
-  "tidyverse"
+  "tidyverse", "doFuture", "iterators"
   
   # Plotting
 )

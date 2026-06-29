@@ -10,7 +10,7 @@
 #---------------------
 
 # Number of simulations
-nsim <- 50
+nsim <- 5
 
 # Common parameters
 parlist <- list(
@@ -26,6 +26,7 @@ maxlag <- 21
 
 # Confidence interval level
 al <- .05
+z <- qnorm(1 - al/2)
 
 #--------------------
 # Define possible associations
@@ -70,7 +71,7 @@ dgmlist <- list()
 dgmlist[["dlm"]] <- quote(list(
   
   # Label for plotting
-  lab = "Linear DLM",
+  lab = "DLM",
   
   # Exposure
   getX = "o3",
@@ -89,7 +90,9 @@ dgmlist[["dlm"]] <- quote(list(
     arglag = list(fun = "ns", knots = logknots(maxlag, df = sc$df))),
   
   # Specification of the constraint
-  cons = ~ shape(cb, dim = "lag", shape = "dec") + bound(cb, dim = "lag"),
+  cons = list(Unconstrained = NULL,
+    Decreasing = ~ shape(cb, dim = "lag", shape = "dec"), 
+    Bound = ~ bound(cb, dim = "lag")),
   
   # For prediction
   cen = 0, at = 1
