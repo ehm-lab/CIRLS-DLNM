@@ -17,9 +17,10 @@ pkgs <- c(
   "dlnm", "splines", 
   
   # Convenience
-  "tidyverse", "doFuture", "iterators"
+  "tidyverse", "doFuture", "iterators", "arrow",
   
   # Plotting
+  "RColorBrewer", "patchwork"
 )
 
 # Load (and install if not already done)

@@ -1,6 +1,9 @@
 # Additional .gitignore
 data/**
 !data/.gitkeep
+figures/
+temp/
+simulations/results/
 # paths.R
 
 # History files
