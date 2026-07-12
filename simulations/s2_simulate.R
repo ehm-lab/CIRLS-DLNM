@@ -154,7 +154,7 @@ simures <- foreach(sc = iter(scenarios, by = "row"), .errorhandling = "pass",
         unlist())
     
     # Estimation error
-    matdiff <- c(truesurf, truecumu) - fits
+    matdiff <- fits - c(truesurf, truecumu)
     
     # Extract normal confidence intervals
     lows <- sapply(cmres, function(x) unlist(x$cp[c("matfit", "allfit")]) - z *
@@ -208,6 +208,17 @@ simures <- foreach(sc = iter(scenarios, by = "row"), .errorhandling = "pass",
     # Add a few fitted curves
     colnames(fits) <- sprintf("fit%i", 1:nsim)
     detperf <- cbind(detperf, fits[,seq_len(nsamp)])
+    
+    #----- Some plotting (TEMP)
+    
+    # Overall
+    ind <- detperf$lag == "overall"
+    samps <- fits[ind ,seq_len(nsamp)]
+    matplot(detperf$at[ind], samps, type = "l", col = "grey")
+    lines(dgm$at, truecumu, lwd = 2)
+    
+    # Differences
+    matplot(detperf$at[ind], matdiff[ind, 1:10], type = "l", col = "grey")
     
     #----- Compute aggregated performance measures
     
@@ -279,8 +290,14 @@ simures <- foreach(sc = iter(scenarios, by = "row"), .errorhandling = "pass",
   bind_rows(scres$aggregated, .id = "model")
 }
 
+# Add names
+names(simures) <- scenarios$sc
+
+# Check errors
+ind <- sapply(simures, inherits, "error")
+
 # Bind and save
-bind_rows(simures, .id = "sc") |>
+bind_rows(simures[!ind], .id = "sc") |>
   write_csv_arrow("simulations/results/aggregated_results.csv")
 # write.csv(simures, file = "outputs/simulation_results.csv", 
 #   quote = F, row.names = F)

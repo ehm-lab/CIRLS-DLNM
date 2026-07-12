@@ -18,6 +18,8 @@ scenarios <- read.csv("simulations/results/scenarios.csv")
 
 # Aggregate results
 simures <- read_csv_arrow("simulations/results/aggregated_results.csv")
+simures$sc <- subset(scenarios, !(dgm == "DLM" & df == 10), sc, drop = T)[
+  simures$sc] # TEMP: Just in case sc is not quite right due to some errors
 
 # Put them together
 simures <- merge(scenarios, simures)
@@ -42,16 +44,19 @@ detres <- mutate(detres, sc = as.integer(str_split_i(file, "[/.]", -2)),
 # Parameters
 #-------------------------
 
+#----- General
+
+# Default parameters when varying other
+defpars <- list(n = 100000, df = 5)
+
+# Measure reference values
+measref <- c(bias = 0, empse = 0, mse = 0,
+  normcov = .95, simcov = .95)
+
 #----- Labels
 
 # Data-generating mechanisms
 dgmlabs <- unique(scenarios$dgm)
-
-# Performance measure labels (separated by figure)
-measlabs <- list(
-  c(bias = "Bias", empse = "Standard error", mse = "MSE"),
-  c(seerr = "Relative Variance error (%)", cover = "Coverage (%)"))
-allmeas <- unlist(measlabs)
 
 # Feasibility labels
 feaslabs <- c("Over-constrained", "Feasible")
@@ -61,369 +66,404 @@ feaslabs <- c("Over-constrained", "Feasible")
 # Color palettes for models (RColorBrewer)
 colpals <- c("Oranges", "Blues", "Greens")
 
+# Color palette for feasibility (RColorBrewer)
+feaspal <- "RdYlGn"
+
 # Shapes
 shppal <- 15:18
 
+#-------------------------
+# Performance measures versus feasibility
+#-------------------------
 
-#-------------------------
-# Bias/Variance/MSE and feasibility
-#-------------------------
+#----- Parameters
+
+# Which measures?
+meas <- c("bias", "empse", "mse")
+
+# Labels
+measlabs <- c(bias = "Absolute bias", empse = "Standard error", mse = "RMSE")
 
 #----- Prepare data
 
-# Performance measures
-bvm_meas <- c(bias = "Bias", empse = "Standard error", mse = "RMSE")
+plotres <- simures
 
-# Select scenarios
-bvmres <- subset(simures, n == 10000 & !conf)
+# Prepare some of the measures
+plotres <- mutate(plotres, bias = abs(bias), mse = sqrt(mse))
 
 # Pivot to longer for easier plotting
-bvmres <- select(bvmres, df, gamma, dgm, model, type, 
-    starts_with(names(bvm_meas))) |>
-  rename_with(~ paste0(.x, "_est"), all_of(names(bvm_meas))) |>
-  pivot_longer(cols = starts_with(names(bvm_meas)), 
-    names_to = c("measure", ".value"), names_sep = "_") |>
-  mutate(measure = factor(measure, names(bvm_meas), bvm_meas))
+plotres <- select(plotres, fpar, model, type, dgm, all_of(names(defpars)), 
+    starts_with(meas)) |>
+  rename_with(~ paste0(.x, "_est"), all_of(meas)) |>
+  pivot_longer(cols = starts_with(meas), 
+    names_to = c("measure", ".value"), names_sep = "_")
 
-# Create labels for model specification
-bvmres <- mutate(bvmres, spec = sprintf("%s, df = %i", model, df))
+#----- Create plots for each type, parameters and DGM
 
-#----- Plot outline
-
-plout <- ggplot(bvmres) + theme_bw() + 
-  facet_grid(rows = vars(measure), scales = "free", switch = "y") +
-
-  # Main delimitations of the plot with labels
-  geom_hline(yintercept = 0) +
-  geom_vline(xintercept = 0, linetype = 2) +
+# Loop over type of result and parameter of interest
+for (tp in c("mat", "overall")) for (p in names(defpars)){
   
-  # Titles and theme
-  labs(x = expression(Feasibility ~ gamma), y = "") + 
-  theme(panel.grid.minor = element_blank(),
-    strip.placement = "outside",
-    strip.background = element_blank(),
-    strip.text = element_text(size = 12),
-    legend.position = "bottom", legend.direction = "vertical")
-
-#----- Create plots for each DGM and type
-
-# Loop over type of result
-for (tp in c("mat", "overall")){
-  
-  # Loop over DGMs
-  dgmplots <- lapply(dgmlabs, function(lb){
-  
-    # Select dataset
-    d <- subset(bvmres, dgm == lb & type == tp)
+  # Loop of DGMs
+  dgmplots <- lapply(names(dgmlist), \(idgm){
+    
+    # Extract data
+    d <- subset(plotres, type == tp & dgm == idgm)
+    for (v in names(defpars[names(defpars) != p])) d <- filter(d, 
+      .data[[v]] == defpars[[v]])
+    
+    # Some labels
+    d <- mutate(d, spec = sprintf("%s, %s = %i", model, p, .data[[p]]))
     
     # Color palettes
     mods <- unique(d$model)
+    pars <- unique(d[[p]])
     cols <- map2(mods, colpals[seq_along(mods)], \(x, y){ 
-      dfs <- unique(subset(d, model == x, df, drop = T))
-      pal <- brewer.pal(9, y)[10 - 2 * seq_along(dfs)]
-      names(pal) <- sprintf("%s, df = %i", x, dfs)
+      pal <- brewer.pal(length(pars), y)
+      names(pal) <- sprintf("%s, %s = %i", x, p, pars)
       pal
     })
     cols <- unlist(cols)
     
     # Shape palette
-    shps <- map2(mods, shppal[seq_along(mods)], \(x, y){
-      dfs <- unique(subset(d, model == x, df, drop = T))
-      pal <- rep(y, length(dfs))
-      names(pal) <- sprintf("%s, df = %i", x, dfs)
-      pal
-    }) 
-    shps <- unlist(shps)
+    shps <- rep(shppal[seq_along(mods)], each = length(pars))
+    names(shps) <- names(cols)
     
-    # Prepare labels for feasibility
-    ytxt <- subset(d, measure == bvm_meas[1]) |>
-      summarise(y = max(est))
-    xtxt <- data.frame(txt = feaslabs, x = c(0.1, -0.1), hjust = c(0, 1), 
-      measure = bvmres$measure[1])
-    feasdf <- expand.grid(seq_len(nrow(xtxt)), seq_len(nrow(ytxt)))
-    feasdf <- cbind(xtxt[feasdf[[1]],], ytxt[feasdf[[2]],])
+    # Get feasibility info
+    dgmfeas <- eval(dgmlist[[idgm]]$fpar)
     
-    # Plot
-    plout + 
+    # Feasibility labels
+    ypos <- subset(d, measure == meas[1]) |>  reframe(y = range(est))
+    feasdf <- data.frame(
+      txt = if(dgmfeas$dir > 0) feaslabs else rev(feaslabs), 
+      x = dgmfeas$ref + c(-0.05, 0.05) * diff(range(dgmfeas$values)), 
+      hjust = c(1, 0), measure = meas[1], ypos[2,])
+    feasrect <- c(-Inf, dgmfeas$ref, Inf)[-(2 + dgmfeas$dir)]
+    
+    #----- Plot
+    
+    # Initialise plot
+    pl <- ggplot(d) + theme_bw() + 
+      facet_grid(rows = vars(measure), scales = "free", switch = "y", 
+        labeller = as_labeller(measlabs))
+    
+    # Theme
+    pl <- pl + theme(panel.grid.minor = element_blank(),
+      strip.placement = "outside",
+      strip.background = element_blank(),
+      strip.text = element_text(size = 12),
+      legend.position = "bottom", legend.direction = "vertical")
+    
+    # Add feasibility labels
+    pl <- pl + geom_rect(xmin = feasrect[1], xmax = feasrect[2], 
+        ymin = -Inf, ymax = Inf, fill = grey(.95))
+      geom_text(aes(x = x, y = y, label = txt, hjust = hjust), 
+        linewidth = 0, label.padding = unit(0, "mm"), size = 3,
+        data = feasdf)
       
-      # Feasibility labels
-      geom_label(aes(x = x, y = y, label = txt, hjust = hjust), 
-        linewidth = 0, label.padding = unit(0, "mm"), size = 3, 
-        data = feasdf) +
-      
-      # Add lines and points to plot by selecting data
-      geom_line(aes(x = gamma, y = est, col = spec), data = d) +
-      geom_point(aes(x = gamma, y = est, col = spec, shape = spec), data = d) +
-      # geom_linerange(aes(x = gamma, ymin = est - 2 * se, ymax = est + 2 * se, 
-      #   col = spec, shape = spec), data = d) +
-      
-      # Scales
-      scale_colour_manual(values = cols, name = "") + 
+    # Main delimitations of the plot with labels
+    pl <- pl + geom_hline(aes(yintercept = value), 
+        data = enframe(measref[meas], name = "measure")) +
+      geom_vline(xintercept = dgmfeas$ref, linetype = 2)
+    
+    # Add layers
+    pl <- pl + geom_line(aes(x = fpar, y = est, col = spec)) +
+      geom_point(aes(x = fpar, y = est, col = spec, shape = spec))
+      # geom_linerange(aes(x = fpar, ymin = est - 2 * se, ymax = est + 2 * se,
+      #   col = spec))
+    
+    # Define scales
+    pl <- pl + scale_colour_manual(values = cols, name = "") + 
       scale_shape_manual(values = shps, name = "") + 
-      
-      # And the title
-      labs(title = lb)
+      guides(colour = guide_legend(ncol = 2), shape = guide_legend(ncol = 2)) + 
+      scale_y_log10()
+    
+    # Axes
+    pl <- pl + labs(title = idgm, x = dgmfeas$lab, y = "")
+    
+    # Return
+    pl
   })
   
   #----- Put plots together
   
   # Wrap and save
-  wrap_plots(dgmplots, nrow = 1)
-  ggsave(sprintf("figures/simu_bvm_%s.pdf", tp), height = 12, width = 12)
+  wrap_plots(dgmplots, nrow = 1, axis_titles = "collect")
+  ggsave(sprintf("figures/bvmres_%s_%s.pdf", tp, p), height = 10, width = 12)
 }
 
 #-------------------------
 # Coverage
 #-------------------------
 
+#----- Parameters
+
+# Labels
+measlabs <- c(normcov = "Coverage")
+
 #----- Prepare data
 
-# Performance measures
-cov_meas <- c(normcov = "Normal coverage", simcov = "Monte Carlo coverage")
+# Select data
+plotres <- select(simures, fpar, model, type, dgm, all_of(names(defpars)), 
+    starts_with(meas))
 
-# Select scenarios and useful variables
-covres <- subset(simures, n == 10000 & !conf) |>
-  select(df, gamma, dgm, model, type, starts_with(names(cov_meas)))
+#----- Create plots for each type, parameters and DGM
 
-# Pivot to longer for easier plotting
-covres <- rename_with(covres, ~ paste0(.x, "_est"), all_of(names(cov_meas))) |>
-  pivot_longer(cols = starts_with(names(cov_meas)), 
-    names_to = c("measure", ".value"), names_sep = "_") |>
-  mutate(measure = factor(measure, names(cov_meas), cov_meas))
-
-# Remove Monte Carlo coverage for unconstrained
-covres <- subset(covres, 
-    !(model == "Unconstrained" & measure == "Monte Carlo coverage")) |>
-  mutate(spec = sprintf("%s, %s", model, measure))
-
-
-# Palettes
-cols <- c(brewer.pal(9, colpals[1])[8], brewer.pal(9, colpals[2])[c(6,8)])
-shps <- c(15:17)
-
-#----- Plot outline
-
-plout <- ggplot(covres) + theme_bw() + 
-  facet_grid(rows = vars(df), scales = "free", 
-    labeller = as_labeller(function(x) paste0("df = ", x))) +
-
-  # Main delimitations of the plot with labels
-  geom_hline(yintercept = .95) +
-  geom_vline(xintercept = 0, linetype = 2) +
+# Loop over type of result and parameter of interest
+for (tp in c("mat", "overall")) for (p in names(defpars)){
   
-  # Titles and theme
-  labs(x = expression(Feasibility ~ gamma), y = "") + 
-  theme(panel.grid.minor = element_blank(),
-    strip.placement = "outside",
-    strip.background = element_blank(),
-    strip.text = element_text(size = 12),
-    legend.position = "bottom", legend.direction = "vertical")
-
-#----- Create plots for each DGM and type
-
-# Loop over type of result
-for (tp in c("mat", "overall")){
-  
-  # Loop over DGMs
-  dgmplots <- lapply(dgmlabs, function(lb){
-  
-    # Select dataset
-    d <- subset(covres, dgm == lb & type == tp)
+  # Loop of DGMs
+  dgmplots <- lapply(names(dgmlist), \(idgm){
     
-    # Labels for palettes
-    names(cols) <- names(shps) <- unique(d$spec)
+    # Extract data
+    d <- subset(plotres, type == tp & dgm == idgm)
+    for (v in names(defpars[names(defpars) != p])) d <- filter(d, 
+      .data[[v]] == defpars[[v]])
     
-    # Plot
-    plout + 
+    # Some labels
+    d <- mutate(d, spec = sprintf("%s, %s = %i", model, p, .data[[p]]))
+    
+    # Color palettes
+    mods <- unique(d$model)
+    pars <- unique(d[[p]])
+    cols <- map2(mods, colpals[seq_along(mods)], \(x, y){ 
+      pal <- brewer.pal(length(pars), y)
+      names(pal) <- sprintf("%s, %s = %i", x, p, pars)
+      pal
+    })
+    cols <- unlist(cols)
+    
+    # Shape palette
+    shps <- rep(shppal[seq_along(mods)], each = length(pars))
+    names(shps) <- names(cols)
+    
+    # Get feasibility info
+    dgmfeas <- eval(dgmlist[[idgm]]$fpar)
+    
+    # Feasibility labels
+    feasdf <- data.frame(
+      txt = if(dgmfeas$dir > 0) feaslabs else rev(feaslabs), 
+      x = dgmfeas$ref + c(-0.05, 0.05) * diff(range(dgmfeas$values)), 
+      hjust = c(1, 0), measure = meas[1])
+    feasrect <- c(-Inf, dgmfeas$ref, Inf)[-(2 + dgmfeas$dir)]
+    
+    #----- Plot
+    
+    # Initialise plot
+    pl <- ggplot(d) + theme_bw()
+    
+    # Theme
+    pl <- pl + theme(panel.grid.minor = element_blank(),
+      strip.placement = "outside",
+      strip.background = element_blank(),
+      strip.text = element_text(size = 12),
+      legend.position = "bottom", legend.direction = "vertical")
+    
+    # Add feasibility background & labels
+    pl <- pl + geom_rect(xmin = feasrect[1], xmax = feasrect[2], 
+      ymin = -Inf, ymax = Inf, fill = grey(.95)) +
+      geom_text(aes(x = x, label = txt, hjust = hjust), y = 1,
+        linewidth = 0, label.padding = unit(0, "mm"), size = 3,
+        data = feasdf)
       
-      # Feasibility labels
-      geom_label(x = 0.1, y = 0, label = feaslabs[1], 
-        hjust = 0, vjust = 0, linewidth = 0, 
-        label.padding = unit(0, "mm"), size = 3) +
-      geom_label(x = -0.1, y = 0, label = feaslabs[2], 
-        hjust = 1, vjust = 0, linewidth = 0, 
-        label.padding = unit(0, "mm"), size = 3) +
-      
-      # Add lines and points to plot by selecting data
-      geom_line(aes(x = gamma, y = est, col = spec), data = d) +
-      geom_point(aes(x = gamma, y = est, col = spec, shape = spec), data = d) +
-      # geom_linerange(aes(x = gamma, ymin = est - 2 * se, ymax = est + 2 * se, 
-      #   col = spec, shape = spec), data = d) +
-      
-      # Scales
-      scale_colour_manual(values = cols, name = "") + 
+    # Main delimitations of the plot with labels
+    pl <- pl + geom_hline(yintercept = 1 - al) +
+      geom_vline(xintercept = dgmfeas$ref, linetype = 2)
+    
+    # Add layers
+    pl <- pl + geom_line(aes(x = fpar, y = normcov, col = spec)) +
+      geom_point(aes(x = fpar, y = normcov, col = spec, shape = spec))
+      # geom_linerange(aes(x = fpar, ymin = est - 2 * se, ymax = est + 2 * se,
+      #   col = spec))
+    
+    # Define scales
+    pl <- pl + scale_colour_manual(values = cols, name = "") + 
       scale_shape_manual(values = shps, name = "") + 
-      
-      # And the title
-      labs(title = lb, y = "Coverage")
+      guides(colour = guide_legend(ncol = 2), shape = guide_legend(ncol = 2)) + 
+      ylim(0, 1)
+    
+    # Axes
+    pl <- pl + labs(title = idgm, x = dgmfeas$lab, y = "coverage")
+    
+    # Return
+    pl
   })
   
   #----- Put plots together
   
-  # Wrap and save
-  wrap_plots(dgmplots, nrow = 1)
-  ggsave(sprintf("figures/simu_coverage_%s.pdf", tp), height = 7, width = 12)
+  # Wrap together and save
+  wrap_plots(dgmplots, nrow = 1, axis_titles = "collect")
+  ggsave(sprintf("figures/coverage_%s_%s.pdf", tp, p), height = 5, width = 12)
 }
 
+# #-------------------------
+# # Full result: measures across parameters 
+# #-------------------------
+# 
+# #----- Set up parameters
+# 
+# # Default parameters when varying one
+# defpars <- list(n = 10000, gamma = 0, conf = F, df = 3)
+# 
+# # Names
+# parlabs <- c(n = "Number of cases", gamma = "Feasibility", 
+#   conf = "Confounding", df = "Degrees of freedom")
+# 
+# # Measures to show
+# meas <- c(bias = "Bias", empse = "Standard error", mse = "RMSE",
+#   normcov = "Coverage")
+# 
+# # References
+# yref <- c(bias = 0, empse = 0, mse = 0, normcov = .95)
+# xref <- c(n = NA, gamma = 0, conf = NA, df = NA)
+# 
+# # Color palette
+# cols <- sapply(1:2, function(i) brewer.pal(9, colpals[i])[10 - 2*i])
+# names(cols) <- c("Unconstrained", "Constrained")
+# shps <- 15:16
+# 
+# #----- Loop across the parameters 
+# 
+# for (tp in c("mat", "overall")){
+#   for (par in names(parlist)){
+#     
+#     # Select data
+#     pardf <- subset(simures, type == tp) |>
+#       mutate(model = ifelse(model == "Unconstrained", model, "Constrained"),
+#         par = .data[[par]])
+#     for (v in names(defpars[names(defpars) != par])) pardf <- filter(pardf, 
+#       .data[[v]] == defpars[[v]])
+#     
+#     # Pivot data
+#     # pardf <- select(pardf, model, dgm, par, all_of(names(meas))) |>
+#     #   pivot_longer(cols = all_of(names(meas)), 
+#     #     names_to = "measure", values_to = "est") |>
+#     #   mutate(measure = factor(measure, labels = meas))
+#     
+#     # Plot layout
+#     plout <- ggplot(pardf) + theme_bw() + 
+#       facet_wrap(~ dgm, scales = "free", nrow = 1) +
+#       theme(panel.grid.minor = element_blank(),
+#         strip.placement = "outside",
+#         strip.background = element_blank(),
+#         strip.text = element_text(size = 12),
+#         legend.position = "right", legend.direction = "vertical") + 
+#       labs(x = parlabs[par])
+#     
+#     # Go through the measures
+#     pls <- lapply(names(meas), \(m){
+#       
+#       # Plot
+#       pl <- plout + 
+#         
+#         # References
+#         geom_hline(yintercept = yref[m]) +
+#         geom_vline(xintercept = xref[par], linetype = 2) +
+#         
+#         # Add measure values
+#         geom_line(aes(x = par, y = .data[[m]], 
+#           col = model, shape = model)) + 
+#         geom_point(aes(x = par, y = .data[[m]], 
+#           col = model, shape = model)) + 
+#         
+#         # Labels and scales
+#         labs(y = meas[m]) + 
+#         scale_colour_manual(values = cols, name = "") + 
+#         scale_shape_manual(values = shps, name = "")
+#       
+#       # No strip labels if not top row
+#       if (m != names(meas)[1]) pl <- pl + theme(strip.text = element_blank())
+#       
+#       # Additional labels
+#       if (par == "gamma"){
+#         ytxt <- summarise(pardf, y = min(.data[[m]], yref[m]), .by = dgm)
+#         xtxt <- data.frame(txt = feaslabs, x = c(-0.1, 0.1), hjust = c(1, 0))
+#         feasdf <- expand.grid(seq_len(nrow(xtxt)), seq_len(nrow(ytxt)))
+#         feasdf <- cbind(xtxt[feasdf[[1]],], ytxt[feasdf[[2]],])
+#         pl <- pl + 
+#           geom_label(aes(x = x, y = y, label = txt, hjust = hjust), 
+#             linewidth = 0, label.padding = unit(0, "mm"), size = 3, 
+#             data = feasdf)
+#       }
+#       
+#       pl
+#     })
+#     
+#     # Put together and save
+#     wrap_plots(pls, ncol = 1, guides = "collect", axis_titles = "collect")
+#     ggsave(sprintf("figures/simures_%s_%s.pdf", tp, par), 
+#       height = 10, width = 10)
+#   }
+# }
 
 #-------------------------
-# Full result: measures across parameters 
+# Display sample of curves across feasibility and DGMs
 #-------------------------
 
-#----- Set up parameters
+#----- Prepare data
 
-# Default parameters when varying one
-defpars <- list(n = 10000, gamma = 0, conf = F, df = 3)
-
-# Names
-parlabs <- c(n = "Number of cases", gamma = "Feasibility", 
-  conf = "Confounding", df = "Degrees of freedom")
-
-# Measures to show
-meas <- c(bias = "Bias", empse = "Standard error", mse = "RMSE",
-  normcov = "Coverage")
-
-# References
-yref <- c(bias = 0, empse = 0, mse = 0, normcov = .95)
-xref <- c(n = NA, gamma = 0, conf = NA, df = NA)
-
-# Color palette
-cols <- sapply(1:2, function(i) brewer.pal(9, colpals[i])[10 - 2*i])
-names(cols) <- c("Unconstrained", "Constrained")
-shps <- 15:16
-
-#----- Loop across the parameters 
-
-for (tp in c("mat", "overall")){
-  for (par in names(parlist)){
-    
-    # Select data
-    pardf <- subset(simures, type == tp) |>
-      mutate(model = ifelse(model == "Unconstrained", model, "Constrained"),
-        par = .data[[par]])
-    for (v in names(defpars[names(defpars) != par])) pardf <- filter(pardf, 
-      .data[[v]] == defpars[[v]])
-    
-    # Pivot data
-    # pardf <- select(pardf, model, dgm, par, all_of(names(meas))) |>
-    #   pivot_longer(cols = all_of(names(meas)), 
-    #     names_to = "measure", values_to = "est") |>
-    #   mutate(measure = factor(measure, labels = meas))
-    
-    # Plot layout
-    plout <- ggplot(pardf) + theme_bw() + 
-      facet_wrap(~ dgm, scales = "free", nrow = 1) +
-      theme(panel.grid.minor = element_blank(),
-        strip.placement = "outside",
-        strip.background = element_blank(),
-        strip.text = element_text(size = 12),
-        legend.position = "right", legend.direction = "vertical") + 
-      labs(x = parlabs[par])
-    
-    # Go through the measures
-    pls <- lapply(names(meas), \(m){
-      
-      # Plot
-      pl <- plout + 
-        
-        # References
-        geom_hline(yintercept = yref[m]) +
-        geom_vline(xintercept = xref[par], linetype = 2) +
-        
-        # Add measure values
-        geom_line(aes(x = par, y = .data[[m]], 
-          col = model, shape = model)) + 
-        geom_point(aes(x = par, y = .data[[m]], 
-          col = model, shape = model)) + 
-        
-        # Labels and scales
-        labs(y = meas[m]) + 
-        scale_colour_manual(values = cols, name = "") + 
-        scale_shape_manual(values = shps, name = "")
-      
-      # No strip labels if not top row
-      if (m != names(meas)[1]) pl <- pl + theme(strip.text = element_blank())
-      
-      # Additional labels
-      if (par == "gamma"){
-        ytxt <- summarise(pardf, y = min(.data[[m]], yref[m]), .by = dgm)
-        xtxt <- data.frame(txt = feaslabs, x = c(-0.1, 0.1), hjust = c(1, 0))
-        feasdf <- expand.grid(seq_len(nrow(xtxt)), seq_len(nrow(ytxt)))
-        feasdf <- cbind(xtxt[feasdf[[1]],], ytxt[feasdf[[2]],])
-        pl <- pl + 
-          geom_label(aes(x = x, y = y, label = txt, hjust = hjust), 
-            linewidth = 0, label.padding = unit(0, "mm"), size = 3, 
-            data = feasdf)
-      }
-      
-      pl
-    })
-    
-    # Put together and save
-    wrap_plots(pls, ncol = 1, guides = "collect", axis_titles = "collect")
-    ggsave(sprintf("figures/simures_%s_%s.pdf", tp, par), 
-      height = 10, width = 10)
-  }
-}
-
-#-------------------------
-# Display sample of curves
-#-------------------------
-
-#----- Some parameters
-
-# List of gammas and dfs
-gams <- -1:1
-dfs <- c(3, 5)
-
-# Colours
-cols <- sapply(1:2, function(i) brewer.pal(9, colpals[i])[10 - 2*i])
-names(cols) <- dfs
-
-#----- Data prep
-
-# Select data and add info
-selsc <- subset(scenarios, n == 1000 & !conf & gamma %in% gams & df %in% dfs, 
-  sc, drop = T)
-sampres <- filter(detres, sc %in% selsc, model != "Unconstrained") |>
-  select(-matches(c("bias", "empse", "mse", "cov"))) |>
-  left_join(scenarios)
+# Select default parameters
+plotres <- select(detres, at, lag, sc, model, true, starts_with("fit")) |>
+  merge(scenarios)
+for (v in names(defpars)) plotres <- filter(plotres, .data[[v]] == defpars[[v]])
 
 # Select what is displayed (lag and overall)
-sampres <- subset(sampres, (dgm == "DLM" & lag != "overall") | 
+plotres <- subset(plotres, (dgm == "DLM" & lag != "overall") | 
     (dgm != "DLM" & lag == "overall")) |>
   mutate(x = as.numeric(ifelse(dgm == "DLM", lag, at)), df = as.factor(df))
 
-#----- Plot
+#----- Create plots for each DGM 
 
-# Go through DGMs
-plots <- lapply(names(dgmlist), \(nm){
+# Loop over DGMS
+for (idgm in names(dgmlist)){
   
-  # Select data 
-  d <- subset(sampres, dgm == nm)
+  #----- Prepare data
   
-  # Layout
-  plout <- ggplot(d) + theme_bw() + 
-    facet_wrap(~ gamma, scales = "free", ncol = 1, 
-      labeller = as_labeller(function(x) paste0("Feasibility = ", x))) +
-    geom_hline(yintercept = 0) + 
-    labs(title = nm, x = ifelse(nm == "DLM", "Lag", "Var"), y = "log RR") +
+  # Define feasibility
+  dgmfeas <- eval(dgmlist[[idgm]]$fpar)
+  fpars <- c(min(dgmfeas$values), dgmfeas$ref, max(dgmfeas$values))
+  
+  # Label
+  lab <- ifelse(idgm == "DLM", "Lag", str_to_title(dgmlist[[idgm]]$getX))
+  
+  # Palette
+  pal <- brewer.pal(length(fpars), feaspal)
+  if (dgmfeas$dir < 0) pal <- rev(pal)
+  names(pal) <- fpars
+  
+  # Select data for specific dgm
+  d <- subset(plotres, dgm == idgm & fpar %in% fpars) 
+  
+  #----- Plot
+  
+  # Initialise and theme
+  pl <- ggplot(d) + theme_bw() + 
     theme(panel.grid.minor = element_blank(),
       strip.placement = "outside",
       strip.background = element_blank(),
       strip.text = element_text(size = 12),
       legend.position = "right", legend.direction = "vertical")
   
-  # Add curves  
-  for (i in 1:nsamp) plout <- plout + geom_line(
-    aes(x = x, y = .data[[sprintf("fit%i", i)]], col = df, group = df),
-    alpha = .5)
-  plout <- plout + geom_line(aes(x = x, y = true), col = "black", linewidth = 1)
+  # facetting
+  pl <- pl + facet_wrap(fpar ~ model, nrow = length(fpars), 
+      labeller = labeller(fpar = as_labeller(function(x) sprintf("%s = %s", 
+          dgmfeas$lab, x))))
+  
+  # Add curves
+  for (i in seq_len(nsamp)) pl <- pl + 
+    geom_line(aes(x, y = .data[[sprintf("fit%i", i)]]), col = grey(.8))
+  pl <- pl + 
+    geom_line(aes(x = x, y = true, col = as.character(fpar)), linewidth = 1.5)
+  
+  # Add ref line
+  pl <- pl + geom_hline(yintercept = 0, linetype = 2)
   
   # Scales
-  plout <- plout + 
-    scale_colour_manual(values = cols, name = "Degrees of freedom")
-})
+  pl <- pl + scale_colour_manual(values = pal, guide = "none")
+  
+  # Labels
+  pl <- pl + labs(x = lab, y = "log-RR")
+  
+  # Save
+  ggsave(sprintf("figures/samples_%s.pdf", idgm), pl, height = 10)
+}
 
-# Put together
-wrap_plots(plots, nrow = 1, axis_titles = "collect", guides = "collect")

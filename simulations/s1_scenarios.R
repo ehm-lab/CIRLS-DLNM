@@ -140,7 +140,8 @@ dgmlist[["Supralinear"]] <- quote(list(
 
   # Specification of the constraint
   cons = list(Unconstrained = NULL,
-    Increasing = ~ shape(cb, dim = "var", shape = "inc")),
+    Increasing = ~ shape(cb, dim = "var", shape = "inc"),
+    'Overall increasing' = ~ shape(cb, dim = "var", shape = "inc", overall = T)),
 
   # For prediction
   cen = 0, at = seq(0, 10, by = .25)
@@ -169,7 +170,8 @@ dgmlist[["Temperature"]] <- quote(list(
 
   # Specification of the constraint
   cons = list(Unconstrained = NULL,
-    Convex = ~ shape(cb, dim = "var", shape = "cvx")),
+    Convex = ~ shape(cb, dim = "var", shape = "cvx"),
+    'Overall convex' = ~ shape(cb, dim = "var", shape = "cvx", overall = T)),
 
   # For prediction
   cen = 6, at = seq(0, 10, by = .25)
