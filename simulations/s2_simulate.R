@@ -211,14 +211,14 @@ simures <- foreach(sc = iter(scenarios, by = "row"), .errorhandling = "pass",
     
     #----- Some plotting (TEMP)
     
-    # Overall
-    ind <- detperf$lag == "overall"
-    samps <- fits[ind ,seq_len(nsamp)]
-    matplot(detperf$at[ind], samps, type = "l", col = "grey")
-    lines(dgm$at, truecumu, lwd = 2)
-    
-    # Differences
-    matplot(detperf$at[ind], matdiff[ind, 1:10], type = "l", col = "grey")
+    # # Overall
+    # ind <- detperf$lag == "overall"
+    # samps <- fits[ind ,seq_len(nsamp)]
+    # matplot(detperf$at[ind], samps, type = "l", col = "grey")
+    # lines(dgm$at, truecumu, lwd = 2)
+    # 
+    # # Differences
+    # matplot(detperf$at[ind], matdiff[ind, 1:10], type = "l", col = "grey")
     
     #----- Compute aggregated performance measures
     

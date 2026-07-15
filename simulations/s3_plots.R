@@ -18,8 +18,8 @@ scenarios <- read.csv("simulations/results/scenarios.csv")
 
 # Aggregate results
 simures <- read_csv_arrow("simulations/results/aggregated_results.csv")
-simures$sc <- subset(scenarios, !(dgm == "DLM" & df == 10), sc, drop = T)[
-  simures$sc] # TEMP: Just in case sc is not quite right due to some errors
+# simures$sc <- subset(scenarios, !(dgm == "DLM" & df == 10), sc, drop = T)[
+#   simures$sc] # TEMP: Just in case sc is not quite right due to some errors
 
 # Put them together
 simures <- merge(scenarios, simures)
@@ -111,14 +111,19 @@ for (tp in c("mat", "overall")) for (p in names(defpars)){
     for (v in names(defpars[names(defpars) != p])) d <- filter(d, 
       .data[[v]] == defpars[[v]])
     
+    # List of models and labels
+    mods <- expand.grid(pv = unique(d[[p]]), model = unique(d$model)) |>
+      mutate(labs = sprintf("%s, %s = %i", model, p, pv))
+    
     # Some labels
-    d <- mutate(d, spec = sprintf("%s, %s = %i", model, p, .data[[p]]))
+    d <- mutate(d, spec = sprintf("%s, %s = %i", model, p, .data[[p]]),
+      spec = factor(spec, levels = mods$labs))
     
     # Color palettes
     mods <- unique(d$model)
     pars <- unique(d[[p]])
     cols <- map2(mods, colpals[seq_along(mods)], \(x, y){ 
-      pal <- brewer.pal(length(pars), y)
+      pal <- brewer.pal(length(pars) + 1, y)[-1]
       names(pal) <- sprintf("%s, %s = %i", x, p, pars)
       pal
     })
@@ -151,7 +156,8 @@ for (tp in c("mat", "overall")) for (p in names(defpars)){
       strip.placement = "outside",
       strip.background = element_blank(),
       strip.text = element_text(size = 12),
-      legend.position = "bottom", legend.direction = "vertical")
+      legend.position = "bottom", legend.direction = "vertical",
+      legend.text = element_text(size = 5))
     
     # Add feasibility labels
     pl <- pl + geom_rect(xmin = feasrect[1], xmax = feasrect[2], 
@@ -172,9 +178,10 @@ for (tp in c("mat", "overall")) for (p in names(defpars)){
       #   col = spec))
     
     # Define scales
+    gd <- guide_legend(ncol = length(mods))
     pl <- pl + scale_colour_manual(values = cols, name = "") + 
       scale_shape_manual(values = shps, name = "") + 
-      guides(colour = guide_legend(ncol = 2), shape = guide_legend(ncol = 2)) + 
+      guides(colour = gd, shape = gd) + 
       scale_y_log10()
     
     # Axes
@@ -204,7 +211,7 @@ measlabs <- c(normcov = "Coverage")
 
 # Select data
 plotres <- select(simures, fpar, model, type, dgm, all_of(names(defpars)), 
-    starts_with(meas))
+    normcov)
 
 #----- Create plots for each type, parameters and DGM
 
@@ -215,18 +222,21 @@ for (tp in c("mat", "overall")) for (p in names(defpars)){
   dgmplots <- lapply(names(dgmlist), \(idgm){
     
     # Extract data
-    d <- subset(plotres, type == tp & dgm == idgm)
+    d <- subset(plotres, type == tp & dgm == idgm & model != "Unconstrained")
     for (v in names(defpars[names(defpars) != p])) d <- filter(d, 
       .data[[v]] == defpars[[v]])
     
     # Some labels
-    d <- mutate(d, spec = sprintf("%s, %s = %i", model, p, .data[[p]]))
+    mods <- setdiff(unique(d$model), "Unconstrained")
+    pars <- unique(d[[p]])
+    combs <- expand.grid(pv = pars, model = mods) |>
+      mutate(labs = sprintf("%s, %s = %i", model, p, pv))
+    d <- mutate(d, spec = sprintf("%s, %s = %i", model, p, .data[[p]]),
+      spec = factor(spec, levels = combs$labs))
     
     # Color palettes
-    mods <- unique(d$model)
-    pars <- unique(d[[p]])
-    cols <- map2(mods, colpals[seq_along(mods)], \(x, y){ 
-      pal <- brewer.pal(length(pars), y)
+    cols <- map2(mods, colpals[seq_along(mods) + 1], \(x, y){ 
+      pal <- brewer.pal(length(pars) + 1, y)[-1]
       names(pal) <- sprintf("%s, %s = %i", x, p, pars)
       pal
     })
@@ -276,9 +286,10 @@ for (tp in c("mat", "overall")) for (p in names(defpars)){
       #   col = spec))
     
     # Define scales
+    gd <- guide_legend(ncol = length(mods))
     pl <- pl + scale_colour_manual(values = cols, name = "") + 
       scale_shape_manual(values = shps, name = "") + 
-      guides(colour = guide_legend(ncol = 2), shape = guide_legend(ncol = 2)) + 
+      guides(colour = gd, shape = gd) + 
       ylim(0, 1)
     
     # Axes
@@ -402,7 +413,7 @@ for (tp in c("mat", "overall")) for (p in names(defpars)){
 #----- Prepare data
 
 # Select default parameters
-plotres <- select(detres, at, lag, sc, model, true, starts_with("fit")) |>
+plotres <- select(detres, at, lag, sc, model, true, bias, starts_with("fit")) |>
   merge(scenarios)
 for (v in names(defpars)) plotres <- filter(plotres, .data[[v]] == defpars[[v]])
 
@@ -431,7 +442,11 @@ for (idgm in names(dgmlist)){
   names(pal) <- fpars
   
   # Select data for specific dgm
-  d <- subset(plotres, dgm == idgm & fpar %in% fpars) 
+  d <- subset(plotres, dgm == idgm & fpar %in% fpars) |>
+    mutate(model = factor(model, levels = unique(model)))
+  
+  # Recreate average curve from bias
+  d <- mutate(d, mean = true + bias)
   
   #----- Plot
   
@@ -452,7 +467,8 @@ for (idgm in names(dgmlist)){
   for (i in seq_len(nsamp)) pl <- pl + 
     geom_line(aes(x, y = .data[[sprintf("fit%i", i)]]), col = grey(.8))
   pl <- pl + 
-    geom_line(aes(x = x, y = true, col = as.character(fpar)), linewidth = 1.5)
+    geom_line(aes(x = x, y = true, col = as.character(fpar)), linewidth = 2) +
+    geom_line(aes(x = x, y = mean), linewidth = 1)
   
   # Add ref line
   pl <- pl + geom_hline(yintercept = 0, linetype = 2)
