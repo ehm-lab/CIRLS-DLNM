@@ -4,6 +4,8 @@ data/**
 figures/
 temp/
 simulations/results/
+*trace.txt
+**/results
 # paths.R
 
 # History files
