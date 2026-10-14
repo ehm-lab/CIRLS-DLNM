@@ -14,7 +14,7 @@ dgmscen <- expand.grid(dgmpars) |> mutate(sc = seq_len(n()))
 
 # Expand model scenarios
 modscen <- expand.grid(cb = names(cblist), cons = names(conslist)) |>
-  mutate(sc = seq_len(n()))
+  mutate(sc = seq_len(n())) |> relocate(sc)
 
 #--------------------
 # Initialise and loop over scenarios

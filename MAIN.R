@@ -19,7 +19,7 @@ source("packages.R")
 # First simulation
 source("simul1_DLM/s11_scenarios.R")
 source("simul1_DLM/s12_simulate.R")
-source("simul1_DLM/s13_plots.R")
+# source("simul1_DLM/s13_plots.R")
 
 # Second one
 source("simul2_Temperature/s21_scenarios.R")

@@ -5,6 +5,8 @@
 #
 ################################################################################
 
+source("packages.R")
+
 #---------------------
 # General parameters
 #---------------------
@@ -12,7 +14,7 @@
 #----- For simulations
 
 # Number of simulations
-nsim <- 1000
+nsim <- 10000
 
 # Confidence interval level
 al <- .05

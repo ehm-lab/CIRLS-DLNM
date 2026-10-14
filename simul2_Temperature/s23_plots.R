@@ -73,10 +73,14 @@ parlabs <- c(df = "Degrees of freedom (var)", n = "Number of cases")
 
 # Measures to plot with labels
 measlabs <- c(bias = "Absolute bias", empse = "Standard error", mse = "RMSE",
-  normcov = "Coverage (normal)", simcov = "Coverage (simulated)")
+  normcov = "Coverage", simcov = "Coverage")
 
 # Reference values for measures
 measref <- c(bias = 0, empse = 0, mse = 0, normcov = .95, simcov = .95)
+
+# Labels for specification
+cblabs <- gsub("df", "df = ", names(cblist))
+names(cblabs) <- names(cblist)
 
 #----- Palettes
 
@@ -87,6 +91,11 @@ names(modcol) <- names(conslist)
 # Model shapes
 modshps <- 15:18
 names(modshps) <- names(conslist)
+
+# Crossbasis spec colors
+cbcol <- scico(length(cblist), palette = "lipari")
+names(cbcol) <- names(cblist)
+
 
 #-------------------------
 # Performance measures
@@ -100,13 +109,13 @@ plotres <- mutate(aggres, bias = abs(bias), mse = sqrt(mse))
 # Loop over parameters and measures
 plots <- foreach(p = names(defpars), 
     .final = function(x) {names(x) <- names(defpars); x}) %:% 
-  foreach(tp = unique(plotres$type),
-    .final = function(x) {names(x) <- unique(plotres$type); x}) %:% 
+  # foreach(tp = unique(plotres$type),
+  #   .final = function(x) {names(x) <- unique(plotres$type); x}) %:% 
   foreach(m = names(measlabs),
      .final = function(x) {names(x) <- names(measlabs); x}) %do% {
     
     # Select data
-    d <- subset(plotres, type == tp)
+    d <- subset(plotres, type == "mat")
     for (v in names(defpars[names(defpars) != p])) d <- filter(d, 
       .data[[v]] == defpars[[v]])
     
@@ -139,29 +148,22 @@ plots <- foreach(p = names(defpars),
     pl
 }
 
-#----- Put estimation measures together
+#----- Put plot together
 
-for (p in c("df", "n")) for (tp in c("mat", "overall")){
-  # Wrap plots
-  fullpl <- wrap_plots(plots[[p]][[tp]][names(measlabs)[1:3]], ncol = 1, 
-    guides = "collect", axes = "collect")
-  
-  # Save
-  ggsave(sprintf("figures/simul2_perf_%s_%s.pdf", p, tp), fullpl, 
-    height = 8)
-}
+# Which measures
+meas <- c(1:3, 5)
 
-#----- Coverages
+# Convert scales for number of cases
+plots[["n"]][names(measlabs)[meas]] <- lapply(
+  plots[["n"]][names(measlabs)[meas]], 
+  \(p) p + scale_x_log10()) 
 
-for (p in c("df", "n")) for (tp in c("mat", "overall")){
-  # Wrap plots
-  fullpl <- wrap_plots(plots[[p]][[tp]][names(measlabs)[4:5]], ncol = 1, 
-    guides = "collect", axes = "collect")
-  
-  # Save
-  ggsave(sprintf("figures/simul2_coverage_%s_%s.pdf", p, tp), fullpl, 
-    height = 8)
-}
+# Put all together
+list_flatten(lapply(plots, "[", names(measlabs)[meas])) |> 
+  wrap_plots(ncol = 2, guides = "collect", axes = "collect_x", byrow = F)
+
+# Save
+ggsave("manuscript/figures/Fig2.pdf", height = 8, width = 8)
 
 
 #-------------------------
@@ -170,9 +172,8 @@ for (p in c("df", "n")) for (tp in c("mat", "overall")){
 
 #----- Data selection and preparation
 
-# Select overall cumulative, and default parameters
-d <- subset(detres, lag == "overall")
-for (v in names(defpars)) d <- filter(d, .data[[v]] == defpars[[v]])
+# Select overall cumulative, and a low-power situation
+d <- subset(detres, lag == "overall" & n == 1000)
 
 #----- Plot
 
@@ -185,14 +186,16 @@ pl <- ggplot(d) + theme_bw() +
     legend.position = "right", legend.direction = "vertical")
 
 # facetting
-pl <- pl + facet_wrap(~ cons, ncol = 1)
+pl <- pl + facet_wrap(~ cons)
 
 # Add curves
-for (i in seq_len(nsamp)) pl <- pl + 
-  geom_line(aes(x = at, y = .data[[sprintf("fit%i", i)]]), col = grey(.8))
 pl <- pl + 
-  geom_line(aes(x = at, y = true), linewidth = 2, col = 2) +
-  geom_line(aes(x = at, y = true + bias), linewidth = 1)
+  geom_line(aes(x = at, y = true), linewidth = 2, col = 1) +
+  geom_line(aes(x = at, y = true + bias, group = cb, col = cb), linewidth = 1)
+
+# Scales
+pl <- pl + scale_colour_manual(values = cbcol, name = "Specification", 
+  labels = cblabs)
 
 # Add ref line and coordinates
 pl <- pl + geom_hline(yintercept = 0, linetype = 2) +
@@ -203,4 +206,4 @@ pl <- pl + labs(x = "Temperature", y = "log-RR")
 
 #----- Save
 
-ggsave("figures/simul2_samples_defpars.pdf", pl, height = 12, width = 6)
+ggsave("manuscript/figures/Fig3.pdf", pl, height = 5, width = 7)

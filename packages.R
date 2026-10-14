@@ -17,10 +17,10 @@ pkgs <- c(
   "dlnm", "splines", 
   
   # Convenience
-  "tidyverse", "doFuture", "iterators", "arrow",
+  "tidyverse", "doFuture", "iterators", "arrow", "stringi",
   
   # Plotting
-  "RColorBrewer", "patchwork", "viridis"
+  "RColorBrewer", "patchwork", "viridis", "scico", "kableExtra"
 )
 
 # Load (and install if not already done)

@@ -5,6 +5,8 @@
 #
 ################################################################################
 
+source("packages.R")
+
 #---------------------
 # General simulation parameters
 #---------------------
@@ -13,7 +15,7 @@
 varname <- "o3"
 
 # Number of simulations
-nsim <- 1000
+nsim <- 10000
 
 # Number of cases
 n <- 1000

@@ -1,0 +1,286 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Preamble
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\documentclass{article}
+
+%%%%% Packages
+\usepackage{graphicx} % Required for inserting images
+\usepackage{authblk} % For authorship
+\usepackage{natbib} % For citations
+\usepackage{amsmath} % For maths
+\usepackage{amssymb}
+\usepackage{bm}
+
+%%%%% Styles
+\bibliographystyle{plainnat}
+
+%%%%% Convenience
+\graphicspath{{figures/}} % Where figures live
+
+%%%%% Metadata
+% Title
+\title{Shape-constrained distributed lag non-linear models}
+% Date
+\date{October 2026}
+
+% Authors
+\author[1]{Pierre Masselot}
+\author[1]{Devon Nenon}
+\author[2]{Jacopo Vanoli}
+\author[3]{Zaid Chalabi}
+\author[1]{Antonio Gasparrini}
+
+% Affiliations
+\affil[1]{Environment \& Health Modelling (EHM) Lab, Department of Public Health Environments \& Society, London School of Hygiene \& Tropical Medicine, London, UK}
+\affil[2]{Institute of Social and Preventive Medicine (ISPM), University of Bern, Bern, Switzerland}
+\affil[3]{UCL Institute for Environmental Design and Engineering, The Bartlett School of Environment, Energy and Resources, University College London, London, UK}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Body
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{document}
+
+%%%%% Title page
+\maketitle
+
+%%%%% Other things to outlines
+Journal: \textbf{Biostatistics}
+
+%%%%% Introduction
+
+\section{Introduction}
+
+\textbf{Introduction to DLNMs}
+\begin{itemize}
+	\item Ubiquitous in environmental epi and used in other medical statistics areas
+	\item They allow flexibly modelling nonlinear and delayed associations
+	\item The crossbasis allows to plug DLNMs into any linear models including GLMs, Cox, Conditional models etc.
+	\item Some examples of use: temperature-related mortality, preterm births, hospital admissions, etc.
+\end{itemize} 
+
+\textbf{Limitations of DLNMs} 
+\begin{itemize}
+	\item Complex models that necessitate many parameters for flexibility
+	\item Requires large number of cases for stable estimation \citep{ArmstrongEtAl2020SampleSizeIssues}
+	\item Can result in unrealistic and biased estimates in low-power situations: supplementary figure provide examples from simulations
+\end{itemize}
+
+\textbf{Imposing shape constraints}
+\begin{itemize}
+	\item We often assume plausible shapes for exposure or lag-response functions
+	\item Examples: non-decreasing effect of pollutants\citep{PappinEtAl2019ExaminingShapeAssociation}, vanishing lags to zero \citep{SylvestreAbrahamowicz2009FlexibleModelingCumulative}, convex for temperature \citep{TobiasEtAl2021GeographicalVariationsMinimum}
+	\item Well chosen shape constraints forces plausible shapes while retaining flexibility in the estimated association
+	\item Regularises the estimated association
+\end{itemize}
+
+\textbf{Shape constrained regression}
+\begin{itemize}
+	\item Early examples: isotonic and convex regression \citep{BarlowBrunk1972IsotonicRegressionProblem, MeyerWoodroofe2000DegreesFreedomShaperestricted}
+	\item Splines have become more popular for shape-constrained regression \citep{Ramsay1988MonotoneRegressionSplines, Meyer2008InferenceUsingShaperestricted, PyaWood2015ShapeConstrainedAdditive}
+	\item No method currently exist to apply shape-constraints when distributed lags are involved, or to apply complex shape-constraints directly on lag-response functions
+\end{itemize}
+
+\textbf{Objectives of this development}
+\begin{itemize}
+	\item Method to apply shape-constraints to DLNMs
+	\item Shape-constrained exposure-response, lag-response function or both
+	\item Allows a wide range of shape-constraints
+	\item We base the estimation on the CIRLS framework 
+	\item Allows for inference and model selection
+\end{itemize}
+
+\textbf{Outline of the paper}
+
+
+\section{The DLNM framework} 
+
+Distributed lag nonlinear models \citep{GasparriniEtAl2010DistributedLagNonlinear} express conditional expectation of a response $y_i$ measured at regular time intervals $t$ as a nonlinear function of lagged occurrences of an exposure $x_t$ as:
+
+\begin{equation} \label{DLNM}
+	\mathbb{E}(y_t) = \sum_{l=0}^L f(x_{t-l}, l)
+\end{equation}
+
+\begin{itemize}
+	\item $f(x_{t-l}, l)$ is a surface that represents an association with exposure $x_{t-l}$ and its lag $l$
+	\item In practice model (\ref{DLNM}) typically includes covariates but we ignore them now for ease of exposition
+\end{itemize}
+
+The bivariate association is represented by a tensor product of the form:
+
+\begin{equation} \label{tensor}
+	\begin{aligned}
+		f(x_{t-l}, l) &= \sum_{j=1}^J \sum_{k=1}^K \theta_{jk} a_j(x_{t-l}) b_k(l) \\
+		&= \bm{a}_{x_{t-l}}^T \bm{\Theta} \bm{b}_{l} \\
+		&= \left[\bm{a}_{x_{t-l}}^T \otimes \bm{b}_{l}^T \right] \bm{\theta} 
+	\end{aligned}	
+\end{equation}
+\begin{itemize}
+	\item $a_j(x_{t-l})$ and $b_k(l)$ are sets of basis functions evaluated at $x_{t-l}$ and $l$, and put together in vectors $\bm{a}_{x_{t-l}}$ and $\bm{b}_{l}$, respectively 
+	\item $\bm{\Theta}$ contains $\theta_{jk}$ at row $j$ and column $k$, and $\bm{\theta} = \text{vec}(\bm{\Theta})$ is a vector formed by stacking the columns of $\bm{\Theta}$
+	\item $\otimes$ represents the Kronecker product
+\end{itemize}
+
+Plugging equation (\ref{tensor}) in the regression (\ref{DLNM}), we obtain
+
+\begin{equation} \label{crossbasis}
+	\begin{aligned}
+		\mathbb{E}(y_t) &= \sum_{l=0}^L \left[\bm{a}_{x_{t-l}} \otimes \bm{b}_{l} \right] \bm{\theta}  \\
+		&= \bm{w} \bm{\theta}
+	\end{aligned}
+\end{equation}
+\begin{itemize}
+	\item The $J \times K$ dimensional vector $\bm{w}$ is called the cross-basis
+	\item The cross-basis $\bm{w}$ can then be used as new variables in any regression model with associated parameter vector $\bm{\theta}$
+	\item Can be used with GLMs, Cox proportional hazard models, etc.
+\end{itemize}
+
+\section{Shape constrained DLNM}
+
+Shape-constraints are more easily applied with B-spline bases, therefore in this section we introduce shaped constrained DLNM assuming $\bm{a}_{x_{t-l}}$ and $\bm{b}_{l}$ represent B-spline bases of order $m$ with regular knots. Shape constraints with other bases are shown in supplementary materials. 
+
+We introduce two families of shape constraint: i) derivative-based constraints (what is usually referred to as shape constraints) and ii) boundary constraints. Constraints can be applied either on the exposure or lag dimension of the DLNM surface.
+
+\subsection{Shape constraints}
+
+Constraints based on the partial derivative of order $p$ of the surface, that is for $x$ for
+
+\begin{equation} \label{deriv}
+	\frac{\partial^p f(x,l)}{\partial x^p} \geq 0 \; (\leq 0)
+\end{equation}
+
+\begin{itemize}
+	\item and equivalently for $l$
+	\item $p=0$ indicates non-negative (non-positive) surface
+	\item $p=1$ represents non-decreasing (non-increasing) surface $x$
+	\item $p=2$ represents a convex (concave) function over $x$
+	\item This can be applied over lags $l$ by taking the partial derivative with respect to $l$
+\end{itemize}
+
+In this context, B-splines possess two important properties
+\begin{itemize}
+	\item They are always non-negative by construction, \emph{i.e.} $a_j(x) \geq 0$ and $b_k(l) \geq 0$
+	\item Their derivative is obtained by differentiating the coefficient vector with lower order B-spline bases \citep{ZhouWolfe2000DerivativeEstimationSpline}
+	
+\end{itemize}
+
+With the tensor product representation of Equation (\ref{tensor}), we have the following partial derivative
+
+\begin{equation} \label{derivTensor}
+\begin{aligned}
+	\frac{\partial^p f(x,l)}{\partial x^p} &= {\bm{a}_{x}^{(m-p)}}^T \bm{D}_p \bm{\Theta} \bm{b}_{l}\\
+	&= \left({\bm{a}_{x}^{(m-p)}}^T \otimes \bm{b}_{l}^T \right) \left(\bm{I}_K \otimes \bm{D}_p \right) \bm{\theta}
+\end{aligned}
+\end{equation}
+
+\begin{itemize}
+	\item $\bm{a}_{x}^{(m-p)}$ is the same B-spline basis as $\bm{a}_{x}$ but of order $m-p$ instead of $m$
+	\item $\bm{D}_p$ is the difference matrix of order $p$, that is that differences the columns of $\bm{\Theta}$ $p$ times
+\end{itemize}
+
+Therefore
+\begin{itemize}
+	\item Since we have by definition that $\bm{a}_{x}^{(m-p)}$ and $\bm{b}_{l}$ only contain non-negative values
+	\item To obtain the condition in Equation (\ref{deriv}) it is sufficient that $\left(\bm{I}_K \otimes \bm{D}_p \right) \bm{\theta} \geq 0 \; (\leq 0) $
+	\item This is a simple linear constraint on the coefficient vector $\bm{\theta}$
+	\item By the same reasoning, a sufficient condition for shape constraints on the lag function is $\left(\bm{D}_p^T \otimes \bm{I}_J \right) \bm{\theta} \geq 0 \; (\leq 0) $
+\end{itemize}
+
+\subsection{Boundary constraints}
+
+Boundary constraints
+\begin{itemize}
+	\item Forces $f(x,l)$ at a predefined value $x^*$ or $l^*$ at its boundary
+	\item This is useful to ensure lag-response function vanishes in which case $f(x,L) = 0$ \citep{SylvestreAbrahamowicz2009FlexibleModelingCumulative} 
+\end{itemize}
+
+With B-splines
+\begin{itemize}
+	\item At any point, there are exactly $m-1$ bases $b_k(l)$ that are non-null
+	\item $\sum_k b_k(l) = 1$
+	\item A sufficient condition for $f(x,L) = 0$ is $\theta_{j(K-m+1)} = \ldots = \theta_{jK} = 0$ that is:  
+\end{itemize}
+
+\begin{equation} \label{boundConstr}
+	\bm{\Theta} \bm{E} = \left(\bm{E}^T \otimes \bm{I}_J \right) \bm{\theta} = 0 	
+\end{equation}
+
+\begin{itemize}
+	\item $\bm{E} = \left(\bm{I}_{m-1} \bm{0} \right)$ and $\bm{I}_{m-1}$ is the identity matrix of size $m-1$
+\end{itemize}
+
+More generally
+\begin{itemize}
+	\item Replacing 0 by any value $l^*$ in Equation (\ref{boundConstr}) forces $f(x,L) = l^*$
+	\item Similarly, boundary constraints can be enforced on the variable $x$ dimension through $ \left(\bm{I}_J \otimes \bm{E}^T \right) \bm{\theta} = x^* $ with $\bm{E}$ defined according to the order $m$ of the B-splines $a_j(x)$
+\end{itemize}
+
+\subsection{More general constraints}
+
+General constraints
+\begin{itemize}
+	\item Any constraint that can be applied to B-spline coefficients on one dimension can be expanded for DLNMs
+	\item For a constraint of the form $\bm{C} \theta_x$ for a unidimensional spline
+	\item On the DLNM surface this has the form 
+	\begin{equation}
+	\begin{aligned} \label{generalCons}
+		\left(\bm{I}_K \otimes \bm{C} \right) \bm{\theta} &\geq 0 \; (\leq0) \\
+		\left(\bm{C}^T \otimes \bm{I}_K \right) \bm{\theta} &\geq 0 \; (\leq0)
+	\end{aligned}
+	\end{equation}
+	for the variable and lag dimensions, respectively
+	\item This includes a wide range of possibilities such as integral constraints or more complex shape constraints (cite shape-constraint paper)
+\end{itemize}
+
+More general basis
+\begin{itemize}
+	\item Shape and bound constraints can be applied on many bases through a linear constraint of the form $\bm{C} \theta_x$
+	\item This includes strata as well as other types of splines such as natural splines, monotone splines or Bernstein polynomials
+	\item This can be expanded for DLNM surfaces as detailed above
+\end{itemize}
+
+\subsection{Constraining reduced fits only}
+
+Constraints of the general form written in Equation (\ref{generalCons}) 
+\begin{itemize}
+	\item apply a constraint over the whole surface
+	\item that is it applied for any lag $l$ in the case of a constraint applied over the exposure $x$
+	\item In many cases, one may want to apply the constraint only on the overall cumulative association
+\end{itemize}
+
+
+
+Algebra of reduced fits (as in 2013 paper)
+- Overall cumulative
+- Slices
+
+The constraint matrix for reduced fits
+
+\section{Estimation and inference}
+
+Practical implementation of the shape-constrained DLNM
+
+\subsection{Algorithm (CIRLS)}
+
+Fitting with CIRLS
+- GLM with linear constraints
+- Based on QP
+- Refer to CIRLS paper
+
+\subsection{Inference}
+
+Variance-covariance matrix of coefficients
+- From a Truncated normal
+
+\subsection{Model selection}
+
+Reduced degrees of freedom
+- EDf
+- (q)AIC
+
+\section{Simulations}
+
+\section{Application}  
+
+\bibliography{bibliography}
+
+\end{document}

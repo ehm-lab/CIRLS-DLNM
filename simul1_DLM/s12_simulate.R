@@ -15,7 +15,8 @@
 # scenarios <- expand.grid(lrf = names(lrfs), cons = names(cons)) |>
   
 # List of scenarios with id
-scenarios <- data.frame(lrf = names(lrfs)) |> mutate(sc = seq_len(n()))
+scenarios <- data.frame(lrf = names(lrfs)) |> mutate(sc = seq_len(n())) |>
+  relocate(sc)
 
 #----- Initialise exposure variable
 
