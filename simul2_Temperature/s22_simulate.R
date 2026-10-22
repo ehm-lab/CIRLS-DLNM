@@ -91,7 +91,7 @@ simures <- foreach(sc = iter(dgmscen, by = "row"), .errorhandling = "pass",
       
       # Simulate coefficients and matfits
       # The tryCatch is a temporary fix for some issues with simulCoef
-      simcoefs <- tryCatch(simulCoef(cm, nsim = 1000),
+      simcoefs <- tryCatch(simulCoef(cm, nsim = 10000),
         warning = function(w) NULL)
       if (is.null(simcoefs)) return(NULL)
       

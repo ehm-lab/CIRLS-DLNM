@@ -35,7 +35,7 @@ lagkn <- logknots(lag, nk = 2)
 at <- quantile(d$tmean, 
   c(seq(0, 1, by = .1), 2:98, seq(99, 100, by = .1)) / 100)
 
-# For mmt
+# For MMT
 mmtrng <- quantile(d$tmean, c(.25, .99))
 mmtind <- which(between(at, mmtrng[1], mmtrng[2]))
 
@@ -61,7 +61,7 @@ dflist <- c(3, 5, 7, 9, 11)
 
 # Color palettes
 # outpal <- viridis(length(outlist), direction = -1)
-modpal <- inferno(n = length(conslist), direction = -1)
+modpal <- inferno(n = length(conslist), direction = -1, end = .9)
 names(modpal) <- names(conslist)
 # dfpal <- cividis(length(dflist), direction = -1)
 
@@ -97,6 +97,22 @@ modres <- foreach(y = d[outlist], .options.future = futpars,
   fcp <- crosspred(cb, mod, at = at)
   cen <- fcp$predvar[mmtind][which.min(fcp$allfit[mmtind])]
   fcp <- crosspred(cb, mod, at = at, cen = cen)
+  
+  # # Compute tensor product basis matrix for prediction
+  # Xpred <- dlnm:::mkXpred("cb", cb, at, at, 0:lag, cen)
+  # Xpredall <- array(Xpred, c(length(at), lag + 1, ncol(Xpred))) |>
+  #   apply(c(1,3), sum)
+  # 
+  # # Coefs
+  # ind <- grep("cb", names(coef(mod)))
+  # coefs <- coef(mod)[ind]
+  # coefsim <- simulCoef(mod, nsim = 10000)[,ind]
+  # 
+  # # Predict
+  # rrcurve <- exp(Xpredall %*% coefs)
+  # rrsims <- Xpredall %*% t(coefsim)
+  # rrcis <- exp(apply(rrsims, 1, quantile, c(.025, .975)))
+  # rownames(rrcis) <- c("low", "high")
   
   # EDF and qAIC
   dfs <- edf(mod)
@@ -197,6 +213,7 @@ for (j in qaiccols) tab <- column_spec(tab, j, bold = j == mincol)
 
 # Export table
 writeLines(tab, "manuscript/figures/Tab2.txt")
+
 
 # #----- Fit convex and vanishing lag
 # 

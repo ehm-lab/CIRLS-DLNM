@@ -43,7 +43,7 @@ aggres <- read.csv(sprintf("%s/aggregated.csv", respath))
 aggres <- left_join(aggres, scenarios)
 
 # Code factor levels
-aggres <- mutate(aggres, lrf = factor(lrf, levels = names(lrfs)), 
+aggres <- mutate(aggres, lrf = factor(lrf, levels = names(lrfs)),
   model = factor(model, levels = names(conslist)),
   type = factor(type, c("lrf", "overall"), c("LRF", "Overall")))
 
@@ -120,7 +120,7 @@ ggsave("manuscript/figures/Fig1.pdf", height = 9, width = 10)
 # Table: results
 #-------------------------
 
-#----- Reorganise results
+#----- Reorganise table
 
 # Variables to select and arranging order
 arrvars <- c("lrf", "model")

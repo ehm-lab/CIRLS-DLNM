@@ -3,9 +3,15 @@ Capacity: max_strings=200000, hash_size=200000, hash_prime=170003
 The top-level auxiliary file: CIRLS-DLNM_manuscript.aux
 The style file: plainnat.bst
 Database file #1: bibliography.bib
+Warning--I didn't find a database entry for "GasparriniEtAl2010DistributedLagNonlinear"
+Warning--I didn't find a database entry for "ZhouWolfe2000DerivativeEstimationSpline"
+Warning--I didn't find a database entry for "Wood2026ShapeConstrainedAdditive"
+Warning--I didn't find a database entry for "GasparriniArmstrong2013ReducingMetaanalysingEstimates"
+Warning--I didn't find a database entry for "Gasparrini2014ModelingExposureLag"
+Warning--I didn't find a database entry for "MasselotEtAl2026ConstrainedIterativelyReweighted"
 You've used 9 entries,
             2773 wiz_defined-function locations,
-            682 strings with 9079 characters,
+            694 strings with 9571 characters,
 and the built_in function-call counts, 8172 in all, are:
 = -- 654
 > -- 887
@@ -44,3 +50,4 @@ warning$ -- 0
 while$ -- 42
 width$ -- 0
 write$ -- 156
+(There were 6 warnings)

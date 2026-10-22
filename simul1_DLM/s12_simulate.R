@@ -95,6 +95,8 @@ simures <- foreach(sc = iter(scenarios, by = "row"), .errorhandling = "pass",
     cmres <- apply(Y, 2, simplify = F, FUN = function(y){ 
     
       # cat(cnt <<- cnt+1, "")
+      # Initialise results data.frame
+      lrfres <- data.frame(lag = seqlag)
       
       # Fit GLM
       cm <- glm(y ~ cb, family = "poisson", method = "cirls.fit", 
@@ -110,54 +112,50 @@ simures <- foreach(sc = iter(scenarios, by = "row"), .errorhandling = "pass",
       ind <- grep("cb", names(coef(cm)))
       cp <- crosspred(cb, coef = coef(cm)[ind], vcov = v[ind, ind], 
         cen = 0, at = 1, model.link = "log")
-      fit <- c(cp$matfit)
-      normlow <- fit - z * c(cp$matse)
-      normhi <- fit + z * c(cp$matse)
-      
-      # Extract overall cumulative
-      ovfit <- cp$allfit
-      ovnormlow <- cp$allfit - z * cp$allse
-      ovnormhi <- cp$allfit + z * cp$allse
+      lrfres <- mutate(lrfres, fit = c(cp$matfit), 
+        normlow = fit - z * c(cp$matse), normhi = fit + z * c(cp$matse))
       
       # Simulated matfits
       Xpred <- dlnm:::mkXpred("cb", cb, 1, 1, seqlag, 0)
       sims <- Xpred %*% t(simcoefs[,ind])
       simci <- apply(sims, 1, quantile, c(al / 2, 1 - al / 2)) 
+      lrfres <- mutate(lrfres, simlow = simci[1,], simhi = simci[2,])
+      
+      # Extract overall cumulative
+      ovres <- c(fit = unname(cp$allfit), 
+        normlow = unname(cp$allfit - z * cp$allse),
+        normhi = unname(cp$allfit + z * cp$allse))
       
       # Simulated overall cumulative
       ovsims <- colSums(sims)
       ovsimci <- quantile(ovsims, c(al / 2, 1 - al / 2)) 
+      names(ovsimci) <- c("simlow", "simhi")
+      ovres <- c(ovres, ovsimci)
 
-      # Stack LRF and overall results
-      dfres <- data.frame(lag = c(seqlag, "overall"), fit = c(fit, ovfit), 
-        normlow = c(normlow, ovnormlow), normhi = c(normhi, ovnormhi), 
-        simlow = c(simci[1,], ovsimci[1]), simhi = c(simci[2,], ovsimci[2]))
-      
       # Compute edf and log-likelihood
       ll <- logLik(cm)
       
       # Return results with edf and AIC
-      list(res = dfres, aic = AIC(ll), edf = attr(ll, "df"))
+      list(lrf = lrfres, ov = ovres, aic = AIC(ll), edf = attr(ll, "df"))
     })
     
-    #----- Extract simulated results
+    #----- Extract LRF results
     
     # Extract matfit surfaces
-    fits <- sapply(cmres, function(x) x$res$fit)
+    fits <- sapply(cmres, function(x) x$lrf$fit)
     
     # Estimation error
-    truevec <- c(true, ovtrue)
-    matdiff <- fits - truevec
+    matdiff <- fits - true
     
     # "Normal" CIs
-    lows <- sapply(cmres, function(x) x$res$normlow)
-    highs <- sapply(cmres, function(x) x$res$normhi)
-    inc <- lows <= truevec & highs >= truevec
+    lows <- sapply(cmres, function(x) x$lrf$normlow)
+    highs <- sapply(cmres, function(x) x$lrf$normhi)
+    inc <- lows <= true & highs >= true
     
     # Simulated CIs
-    lows <- sapply(cmres, function(x) x$res$simlow)
-    highs <- sapply(cmres, function(x) x$res$simhi)
-    siminc <- lows <= truevec & highs >= truevec
+    lows <- sapply(cmres, function(x) x$lrf$simlow)
+    highs <- sapply(cmres, function(x) x$lrf$simhi)
+    siminc <- lows <= true & highs >= true
     
     # Extract AICs
     aics <- sapply(cmres, "[[", "aic")
@@ -166,10 +164,10 @@ simures <- foreach(sc = iter(scenarios, by = "row"), .errorhandling = "pass",
     #----- Compute detailed performance measures
     
     # Initialise result data.frame
-    detperf <- data.frame(lag = cmres[[1]]$res$lag,
+    detperf <- data.frame(lag = cmres[[1]]$lrf$lag,
         
       # Add true
-      true = truevec,
+      true = true,
         
       # Bias
       bias = rowMeans(matdiff, na.rm = T),
@@ -202,33 +200,14 @@ simures <- foreach(sc = iter(scenarios, by = "row"), .errorhandling = "pass",
     ns <- sum(!is.na(matdiff[1,])) * nl
     ind <- 1:nl
     
-    # Initialise
-    aggperf <- data.frame(type = "lrf", 
-      
-      # Bias
-      bias = mean(matdiff[ind,], na.rm = T),
-      bias_se = sd(matdiff[ind,], na.rm = T) / sqrt(ns),
-          
-      # Standard error
-      empse = sd(fits[ind,], na.rm = T),
-      empse_se = sd(fits[ind,], na.rm = T) / sqrt(2 * (ns - 1)),
-      
-      # MSE
-      mse = mean(matdiff[ind,]^2, na.rm = T),
-      mse_se = sd(matdiff[ind,]^2, na.rm = T) / sqrt(ns),
-      
-      # Normal coverage
-      normcov = mean(inc[ind,], na.rm = T),
-      normcov_se = sqrt(mean(inc[ind,], na.rm = T) * 
-          (1 - mean(inc[ind,], na.rm = T)) / ns),
-      
-      # Simulation coverage
-      simcov = mean(siminc[ind,], na.rm = T),
-      simcov_se = sqrt(mean(siminc[ind,], na.rm = T) * 
-          (1 - mean(siminc[ind,], na.rm = T)) / ns)
-    )
+    # Average detailed
+    aggperf <- summarise(detperf, bias = mean(bias), sqbias = mean(bias^2), 
+      empse = mean(empse), mse = mean(mse), 
+      normcov = mean(normcov), simcov = mean(simcov))
     
     # Add the performances of overall
+    
+    
     aggperf <- tail(detperf, 1) |>
       rename(type = "lag") |>
       select(!true) |>
