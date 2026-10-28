@@ -1,0 +1,12 @@
+
+\begin{tabular}[t]{l>{}r>{}r>{}r}
+\toprule
+Age-group & Classic & Convex classic & Convex high df\\
+\midrule
+00-44 & 3262.8 & \textbf{3259.3} & 3281.1\\
+45-64 & 9397.4 & \textbf{9395.7} & 9405.9\\
+65-74 & 11723.0 & \textbf{11719.6} & 11728.6\\
+75-84 & 15393.4 & \textbf{15389.9} & 15414.0\\
+85+ & 17379.5 & \textbf{17378.7} & 17395.8\\
+\bottomrule
+\end{tabular}

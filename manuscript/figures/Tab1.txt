@@ -1,0 +1,46 @@
+
+\begin{tabular}[t]{ll>{}r>{}r>{}r>{}r}
+\toprule
+True LRF & Model & Absolute bias & Standard Error & RMSE & Coverage\\
+\midrule
+\addlinespace[0.3em]
+\multicolumn{6}{l}{\textbf{Estimate: LRF}}\\
+ & Unconstrained & 0.0003 & 0.0128 & 0.0128 & 0.9500\\
+
+ & Bound & \textbf{0.0002} & 0.0085 & 0.0085 & \textbf{0.4406}\\
+
+\multirow[t]{-2}{*}[\normalbaselineskip]{\raggedright\arraybackslash \hspace{1em}Short} & Decreasing & 0.0021 & \textbf{0.0069} & \textbf{0.0073} & 0.9220\\
+\cmidrule{1-6}
+ & Unconstrained & \textbf{0.0007} & 0.0129 & 0.0129 & 0.9504\\
+
+ & Bound & 0.0008 & 0.0085 & 0.0086 & \textbf{0.5534}\\
+
+\multirow[t]{-2}{*}[\normalbaselineskip]{\raggedright\arraybackslash \hspace{1em}Peak} & Decreasing & 0.0029 & \textbf{0.0059} & \textbf{0.0072} & 0.8999\\
+\cmidrule{1-6}
+ & Unconstrained & \textbf{0.0001} & 0.0129 & 0.0129 & 0.9497\\
+
+ & Bound & 0.0016 & 0.0085 & 0.0088 & \textbf{0.3300}\\
+
+\multirow[t]{-2}{*}[\normalbaselineskip]{\raggedright\arraybackslash \hspace{1em}Long} & Decreasing & 0.0018 & \textbf{0.0056} & \textbf{0.0062} & 0.9481\\
+\cmidrule{1-6}
+\addlinespace[0.3em]
+\multicolumn{6}{l}{\textbf{Estimate: Overall}}\\
+ & Unconstrained & 0.0006 & 0.0331 & 0.0331 & \textbf{0.9499}\\
+
+ & Bound & \textbf{0.0004} & \textbf{0.0275} & \textbf{0.0275} & 0.9502\\
+
+\multirow[t]{-2}{*}[\normalbaselineskip]{\raggedright\arraybackslash \hspace{1em}Short} & Decreasing & 0.0005 & 0.0330 & 0.0330 & 0.9502\\
+\cmidrule{1-6}
+ & Unconstrained & 0.0007 & 0.0333 & 0.0333 & \textbf{0.9486}\\
+
+ & Bound & 0.0016 & \textbf{0.0276} & \textbf{0.0276} & 0.9518\\
+
+\multirow[t]{-2}{*}[\normalbaselineskip]{\raggedright\arraybackslash \hspace{1em}Peak} & Decreasing & \textbf{0.0001} & 0.0332 & 0.0332 & \textbf{0.9486}\\
+\cmidrule{1-6}
+ & Unconstrained & 0.0011 & 0.0332 & 0.0332 & 0.9494\\
+
+ & Bound & 0.0069 & \textbf{0.0278} & \textbf{0.0287} & \textbf{0.9432}\\
+
+\multirow[t]{-2}{*}[\normalbaselineskip]{\raggedright\arraybackslash \hspace{1em}Long} & Decreasing & \textbf{0.0001} & 0.0331 & 0.0331 & 0.9487\\
+\bottomrule
+\end{tabular}

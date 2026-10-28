@@ -1,7 +1,7 @@
 # Additional .gitignore
 data/**
 !data/.gitkeep
-figures/
+# figures/
 temp/
 simulations/results/
 *trace.txt
