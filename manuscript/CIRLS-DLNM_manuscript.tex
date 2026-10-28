@@ -12,6 +12,7 @@
 \usepackage{bm}
 \usepackage{booktabs}
 \usepackage{tabularx}
+\usepackage{multirow}
 
 %%%%% Styles
 \bibliographystyle{plainnat}
@@ -64,7 +65,7 @@ Journal: \textbf{Biostatistics}
 \begin{itemize}
 	\item Complex models that necessitate many parameters for flexibility
 	\item Requires large number of cases for stable estimation \citep{ArmstrongEtAl2020SampleSizeIssues}
-	\item Can result in unrealistic and biased estimates in low-power situations: supplementary figure provide examples from simulations
+	\item Can result in unrealistic and biased estimates in low-power situations. This is illustrated in the simulations of this paper.
 \end{itemize}
 
 \textbf{Imposing shape constraints}
@@ -138,7 +139,7 @@ Plugging equation (\ref{eq:tensor}) in the regression (\ref{eq:DLNM}), we obtain
 
 \section{Shape constrained DLNM}
 
-Shape-constraints are more easily applied with B-spline bases, therefore in this section we introduce shaped constrained DLNM assuming $\bm{a}_{x_{t-l}}$ and $\bm{b}_{l}$ represent B-spline bases of order $m$ with regular knots. Shape constraints with other bases are shown in supplementary materials. 
+Shape-constraints are more easily applied with B-spline bases, therefore in this section we introduce shaped constrained DLNM assuming $\bm{a}_{x_{t-l}}$ and $\bm{b}_{l}$ represent B-spline bases of order $m$ with regular knots. Examples of shape constraints with other bases are shown in supplementary materials and developed in a related paper [CIRLS-Shape manuscript]. 
 
 We introduce two families of shape constraint: i) derivative-based constraints (what is usually referred to as shape constraints) and ii) boundary constraints. Constraints can be applied either on the exposure or lag dimension of the DLNM surface.
 
@@ -179,48 +180,42 @@ With the tensor product representation of Equation (\ref{eq:tensor}), we have th
 	\item $\bm{D}_p$ is the difference matrix of order $p$, that is that differences the columns of $\bm{\Theta}$ $p$ times
 \end{itemize}
 
-Therefore
+The constraint matrix
 \begin{itemize}
-	\item Since we have by definition that $\bm{a}_{x}^{(m-p)}$ and $\bm{b}_{l}$ only contain non-negative values
+	\item We have by definition that $\bm{a}_{x}^{(m-p)}$ and $\bm{b}_{l}$ only contain non-negative values
 	\item To obtain the condition in Equation (\ref{eq:deriv}) it is sufficient that $\left(\bm{I}_K \otimes \bm{D}_p \right) \bm{\theta} \geq 0 \; (\leq 0) $
-	\item This is a simple linear constraint on the coefficient vector $\bm{\theta}$
-	\item By the same reasoning, a sufficient condition for shape constraints on the lag function is $\left(\bm{D}_p^T \otimes \bm{I}_J \right) \bm{\theta} \geq 0 \; (\leq 0) $
+	\item This is a set of linear constraints $\bm{C}_{dx}\bm{\theta}$ with $\bm{C}_{dx} = \bm{I}_K \otimes \bm{D}_p$
+	\item By the same reasoning, shape constraints on the lag dimension can be applied with $\bm{C}_{dl} = \bm{D}_p^T \otimes \bm{I}_J$
 \end{itemize}
 
 \subsection{Boundary constraints}
 
-Boundary constraints
+Definition of boundary constraints
 \begin{itemize}
-	\item Forces $f(x,l)$ at a predefined value $x^*$ or $l^*$ at its boundary
-	\item This is useful to ensure lag-response function vanishes in which case $f(x,L) = 0$ \citep{SylvestreAbrahamowicz2009FlexibleModelingCumulative} 
+	\item Forces the boundaries of $f(x,l)$ at predefined values, i.e. $f(x,L) = l^*$, $f(x_{min},l) = x^*$ or $f(x_{max},l) = x^*$
+	\item Typical example is $f(x,L) = 0$ for a lag-response function that vanishes \citep{SylvestreAbrahamowicz2009FlexibleModelingCumulative} 
 \end{itemize}
 
-With B-splines
+Easily done with B-splines of order $m$
 \begin{itemize}
 	\item At any point, there are exactly $m-1$ bases $b_k(l)$ that are non-null
-	\item $\sum_k b_k(l) = 1$
-	\item A sufficient condition for $f(x,L) = 0$ is $\theta_{j(K-m+1)} = \ldots = \theta_{jK} = 0$ that is:  
-\end{itemize}
-
-\begin{equation} \label{eq:boundConstr}
-	\bm{\Theta} \bm{E} = \left(\bm{E}^T \otimes \bm{I}_J \right) \bm{\theta} = 0 	
-\end{equation}
-
-\begin{itemize}
-	\item $\bm{E} = \left(\bm{I}_{m-1} \bm{0} \right)$ and $\bm{I}_{m-1}$ is the identity matrix of size $m-1$
+	\item B-splines sum to unity at any point, i.e. $\sum_k b_k(l) = 1$
+	\item A sufficient condition for $f(x,L) = 0$ is $\theta_{j(K-m+1)} = \ldots = \theta_{jK} = 0$ that is we have the linear constraints $\bm{C}_{bl}\bm{\theta} = \bm{0}$
+	\item Where $\bm{C}_{bl} = \bm{E}_m^T \otimes \bm{I}_J$
+	\item With $\bm{E}_m = \left(\bm{I}_{m-1} \bm{0} \right)$ and $\bm{I}_{m-1}$ is the identity matrix of size $m-1$
 \end{itemize}
 
 More generally
 \begin{itemize}
-	\item Replacing 0 by any value $l^*$ in Equation (\ref{eq:boundConstr}) forces $f(x,L) = l^*$
-	\item Similarly, boundary constraints can be enforced on the variable $x$ dimension through $ \left(\bm{I}_J \otimes \bm{E}^T \right) \bm{\theta} = x^* $ with $\bm{E}$ defined according to the order $m$ of the B-splines $a_j(x)$
+	\item The constraint can generalised to $\bm{C}_{bl}\bm{\theta} = \bm{l^*}$ to obtain $f(x,L) = l^*$
+	\item Similarly, boundary constraints can be enforced on the variable $x$ dimension with the constraint $\bm{C}_{bx} = \bm{I}_K \otimes \bm{E}_m^T$ where $m$ is the order of the B-spline bases $\bm{a}_{x_{t-l}}$
 \end{itemize}
 
 \subsection{More general constraints}
 
 General constraints
 \begin{itemize}
-	\item Any constraint that can be applied to B-spline coefficients on one dimension can be expanded for DLNMs
+	\item Any constraint that can be applied to B-spline coefficients on one dimension can be expanded for DLNMs [CIRLS-Shape paper]
 	\item For a constraint of the form $\bm{C} \theta_x$ for a unidimensional spline
 	\item On the DLNM surface this has the form 
 	\begin{equation}
@@ -230,10 +225,10 @@ General constraints
 	\end{aligned}
 	\end{equation}
 	for the variable and lag dimensions, respectively
-	\item This includes a wide range of possibilities such as integral constraints or more complex shape constraints (cite shape-constraint paper)
+	\item This includes a wide range of possibilities such as integral constraints or more complex shape constraints
 \end{itemize}
 
-Additional basis
+Alternative bases
 \begin{itemize}
 	\item Shape and bound constraints can be applied on many bases through a linear constraint of the form $\bm{C} \theta_x \geq 0$
 	\item This includes strata as well as other types of splines such as natural splines, monotone splines or Bernstein polynomials
@@ -259,11 +254,11 @@ Overall cumulative
 	\item $\bm{\theta}_{ov} = \left(\sum_l \bm{b}_l \otimes I_J \right) \bm{\theta}$ 
 	\item Constraining $f_{ov}$ is done by a constraint on the coefficients of the form 
 	\begin{equation} \label{eq:overallCons}
-		\bm{C}_{ov}\bm{\theta}_{ov} = \bm{C}_{ov} \left(\sum_l \bm{b}_l \otimes I_J \right) \bm{\theta} \geq 0
+		\bm{C}\bm{\theta}_{ov} = \bm{C} \left(\sum_l \bm{b}_l \otimes I_J \right) \bm{\theta} \geq 0
 	\end{equation}
 	\item which means one can use the constraint matrix
 	\begin{equation} \label{eq:overallCmat}
-		\bm{C} = \bm{C}_{ov} \left(\sum_l \bm{b}_l \otimes I_J \right)
+		\bm{C}_{ov} = \bm{C} \left(\sum_l \bm{b}_l \otimes I_J \right)
 	\end{equation}
 \end{itemize}
 
@@ -273,7 +268,7 @@ Subranges
 	\item For instance a convexity constraint for the exposure that is necessary only at lag 0
 	\item In that case, the constraints are simply reduced as 
 	\begin{equation}
-		\begin{aligned} \label{eq:generalCons}
+		\begin{aligned} \label{eq:subrange}
 			\left(\bm{M}_{K^*} \otimes \bm{C} \right) \bm{\theta} &\geq 0 \; (\leq 0) \\
 			\left(\bm{C}^T \otimes \bm{M}_{J^*} \right) \bm{\theta} &\geq 0 \; (\leq 0)
 		\end{aligned}
@@ -296,7 +291,7 @@ Constraining lag dimension with centering
 \begin{itemize}
 	\item It is possible to specify constraints that account for the centering with constraint matrices of the form 
 	\begin{equation}
-		\bm{C} = \left(\bm{a}_x - \bm{a}_{x_0}\right) \otimes \bm{D}^T 
+		\bm{C}_{cen} = \left(\bm{a}_x - \bm{a}_{x_0}\right) \otimes \bm{D}^T 
 	\end{equation}
 	\item However, this only ensures the constraint is respected for a given $x$
 	\item To constrain the whole range of $x$, these constraints need to be replicated over a discrete grid of $x$. 
@@ -326,21 +321,33 @@ For other type of regression
 
 \subsection{Inference}
 
-Distribution of coefficients
-\begin{itemize}
-	\item Due to the constraints, the typical inference is not valid
-	\item The distribution of coefficients $\bm{\theta}$ can be simulated using a TMVN \citep{MasselotEtAl2026ConstrainedIterativelyReweighted}
-	\item The simulated coefficients can be used to obtain confidence intervals
-\end{itemize}
-
 Confidence intervals
 \begin{itemize}
-	\item With basis functions, one typically compute the (co)variance matrix of the coefficients to obtain standard errors and use it to obtain confidence bands
-	\item However, this can result in bounds of confidence bands that do not follow the shape-constraints
-	\item Instead, we simulate from the coefficients and obtain a fitted surface from each set of coefficients
-	\item Confidence bands are guaranteed to respect the constraints \citep{Wood2026ShapeConstrainedAdditive}
+	\item Can be obtained through standard formula \citep{GasparriniEtAl2010DistributedLagNonlinear}
+	\item Necessitate the (co)variance matrix of the coefficients $\bm{\theta}$
+	\item The constraints reduce the (co)variance and the normal formulas cannot be used \citep{MasselotEtAl2026ConstrainedIterativelyReweighted}
 \end{itemize}
 
+Distribution of coefficients
+\begin{itemize}
+	\item The distribution of coefficients $\bm{\theta}$ can be simulated using a TMVN 
+	\item The simulated coefficients can be used to compute their empirical (co)variance matrix
+	\item From there the classical formula is used
+\end{itemize}
+
+\subsection{Model evaluation}
+
+Model selection
+\begin{itemize}
+	\item Cross-basis specification or variable selection
+	\item Selection done by AIC, BIC or Cp type criteria
+\end{itemize}
+
+With constrained DLNM
+\begin{itemize}
+	\item Degrees of freedom are reduced when constraining
+	\item We replace the degrees of freedom terms in criteria by expected degrees of freedom \citep{MasselotEtAl2026ConstrainedIterativelyReweighted}
+\end{itemize}
 
 \section{Simulations}
 
@@ -349,8 +356,8 @@ Confidence intervals
 
 Data
 \begin{itemize}
-	\item Exposure based on data from London (1996-2003) standardised between 0 and 10
-	\item Definition of a lag-response and exposure-response function
+	\item Exposure based on data from London (1996-2003)
+	\item Definition of a lag-response and exposure-response function. All the formulas will be in the supplement.
 	\item Generating the outcome from a Poisson
 \end{itemize}
 
@@ -364,91 +371,132 @@ Evaluation of estimates
 
 Data-generating mechanism: linear DLM
 \begin{itemize}
-	\item Exposure based on time series of Ozone in London
+	\item Exposure based on time series of Ozone in London standardised between 0 and 10
 	\item Three lag-response functions: quickly decreasing to 7 days (short), increase then decrease to 7 days (peak), slowly decreasing up to 14 days (long)
 \end{itemize}
 
 Fitted models
 \begin{itemize}
 	\item Unconstrained model as benchmark with maximum lag of 14. Natural spline with knots at lags 1, 3 and 7
-	\item Bound constraint at lag 7
-	\item Decreasing constraint
+	\item Bound constraint (equal to 0) at lag 7
+	\item Decreasing constraint up to lag 14
 \end{itemize}
 
-Interpretation of Figure \ref{fig:simlags}.
+Figure \ref{fig:simlags} shows a sample of estimated lag-response functions (LRF) and average LRF across simulations
 \begin{itemize}
-	\item Unconstrained model is unbiased on average, but sample of estimates highly variable
+	\item Unconstrained model is unbiased, but sample of estimates highly variable
 	\item Bound constrained DLM unbiased for Short and Peak LRFs with much smaller variation between curves. Biased for the Long LRF.
-	\item Decreasing DLNM almost unbiased for Short LRF with much less variable individual curves. Biased in for Peak LRF but also a little bit for Lond LFR. However, similarly more stable curves.
+	\item Decreasing DLNM almost unbiased for Short LRF with much less variable individual curves. Biased in for Peak LRF but also a little bit for Long LFR. However, similarly more stable curves.
 \end{itemize}
 
 Interpretation of Table \ref{tab:DLMperf}
 \begin{itemize}
-	\item 
+	\item Shows performances in estimating LRF and overall effect
+	\item To estimate the LRF, the Decreasing constraint tends to minimise the MSE due to smaller standard error
+	\item When estimating the overall cumulative effect however, the Bound constraint minimises the MSE
+	\item In all instances, a constrained model outperforms the unconstrained one.
 \end{itemize}
 
-\begin{figure}[h] \label{fig:simlags}
+\begin{figure}[h]
 	\includegraphics[width=\textwidth]{Fig1.pdf}
-	\caption{Average estimated lag-response functions (LRF) from three distributed lag models (columns) for three different data-generating mechanisms (rows). The thick black line indicates the true LRF while the coloured line indicates the average from 10,000 simulations. Grey lines show estimated LRFs from a sample of 20 simulations.}
+	\caption{Average estimated lag-response functions (LRF) from three distributed lag models (columns) for three different data-generating mechanisms (rows). The thick black line indicates the true LRF while the coloured lines indicate the average from 10,000 simulations. Blue identifies unconstrained models, green well constrained ones and red poorly constrained ones. Grey lines show estimated LRFs from a sample of 20 simulations.}
+	\label{fig:simlags}
 \end{figure}
 
-\begin{table}[h] \label{tab:DLMperf}
+\begin{table}[h]
 	\caption{Performance criteria in estimating three different lag-response functions for the three models. For a given data-generating mechanism, the best model is indicated in \textbf{bold}.}
-	
-	\begin{tabular}{l>{}r>{}r>{}r>{}r}
-		\toprule
-		Model & Absolute bias & Standard Error & MSE & Coverage\\
-		\midrule
-		\addlinespace[0.3em]
-		\multicolumn{5}{l}{\textbf{Short}}\\
-		\hspace{1em}Unconstrained & 0.0006 & 0.0331 & 0.0011 & \textbf{0.9493}\\
-		\hspace{1em}Bound & \textbf{0.0004} & \textbf{0.0275} & \textbf{0.0008} & 0.9499\\
-		\hspace{1em}Decreasing & 0.0005 & 0.0330 & 0.0011 & 0.9485\\
-		\addlinespace[0.3em]
-		\multicolumn{5}{l}{\textbf{Peak}}\\
-		\hspace{1em}Unconstrained & 0.0007 & 0.0333 & 0.0011 & \textbf{0.9462}\\
-		\hspace{1em}Bound & 0.0016 & \textbf{0.0276} & \textbf{0.0008} & 0.9503\\
-		\hspace{1em}Decreasing & \textbf{0.0001} & 0.0332 & 0.0011 & 0.9459\\
-		\addlinespace[0.3em]
-		\multicolumn{5}{l}{\textbf{Long}}\\
-		\hspace{1em}Unconstrained & 0.0011 & 0.0331 & 0.0011 & \textbf{0.9470}\\
-		\hspace{1em}Bound & 0.0126 & \textbf{0.0278} & \textbf{0.0009} & 0.9292\\
-		\hspace{1em}Decreasing & \textbf{0.0001} & 0.0330 & 0.0011 & 0.9462\\
-		\bottomrule
-	\end{tabular}
+	\input{figures/Tab1.txt}
+	\label{tab:DLMperf}
 \end{table}
 
 \subsection{DLNM}
 
-Data-generating mechanism
+Data-generating mechanism (full surface will be shown in the supplement)
 \begin{itemize}
 	\item Exposure based on temperature in London
 	\item Plausible temperature-mortality association with an inverse J-shape ERF
 	\item Quickly decaying LRF for heat and LRF with a peak for cold
-	\item Simulate an approximate total number of deaths, from 100 (low power) to 100,000 (high power)
+	\item Simulate an approximate total number of deaths, from 1000 (low power) to 100,000 (high power)
 \end{itemize}
 
 Fitted models
 \begin{itemize}
-	\item Baseline model: maximum lag of 21 days, LRF modelled with typical parametrisation of temperature-mortality relationship
+	\item Baseline model: maximum lag of 21 days, modelled with typical parametrisation of temperature-mortality relationship
 	\item Alternative: ERF modelled through B-splines with varying numbers of degrees of freedom: from 3 (smooth) to 10 (very flexible)
-	\item Increasing constraint as an over-constrained model ignoring effect of cold
-	\item Convex constraint, slightly overconstrained because of some lags
-	\item Overall convex constraint
+	\item Increasing constraint as an over-constrained model that ignores effect of cold
+	\item Convex constraint on exposure dimension, enforced at all lags. Slightly overconstrained because this will be different than the truth at some lags.
+	\item Convex constraint on the overall cumulative only. Respects the true surface.
 \end{itemize}
 
-Interpretation of criteria vs nmuber of cases and degrees of freedom
+Figure \ref{fig:simperf} shows performance criteria for different number of cases and cross-basis specification
+\begin{itemize}
+	\item Unconstrained model is highly sensitive to the number of cases, as well as to the cross-basis specification to a lesser extent
+	\item Unconstrained highly biased for low number of cases and almost unbiased when number of cases increases
+	\item Increasing constraint adds substantial bias but stabilises the fit resulting a good RMSE at low number of cases and poor at high number of cases.
+	\item Overall convex is the best model with low bias across specifications and number of cases, and standard error that is much lower than the unconstrained model. Generally shows lowest RMSE across the board.
+	\item Constrained models show slight undercoverage, minimal in the case of the overall convex model.
+\end{itemize}
 
-Interpretation of overall cumulative curves
+\begin{figure}[h]
+	\includegraphics[width=\textwidth]{Fig2.pdf}
+	\caption{Estimation performances and coverage in estimating of the overall cumulative association by distributed lag nonlinear models. Left panels show the performances versus the cross-basis specification when data have been generated to have a total of 10,000 cases. Panels on the right show the performances versus the number of cases for a classic cross-basis used in temperature-mortality studies.}
+	\label{fig:simperf}
+\end{figure}
+
+Figure \ref{fig:simDLNM} shows average estimated overall cumulative ERF for various number of cases
+\begin{itemize}
+	\item The unconstrained case shows downward bias for low number of cases and unbiased for higher number of cases
+	\item Convex model tends to overcompensate the convexity due to adding convexity across lags
+	\item Overall convex is very close to the true function in all cases with only some slight bias at the cold end
+\end{itemize}
+
+\begin{figure}[h]
+	\includegraphics[width=\textwidth]{Fig3.pdf}
+	\caption{Estimated overall cumulative association by each model for different generated number of cases with a classic cross-basis specification. Thick black lines indicates the true generated association and color lines the average over the simulations.}
+	\label{fig:simDLNM}
+\end{figure}
 
 \section{Application}  
 
 Description of application
 \begin{itemize}
 	\item Data from the city of Venezia, Italy (2011-2021)
-	\item Data from ISTAT and ERA5, described in \citep{MasselotGasparrini2025ModellingExtensionsMultilocation}
+	\item Data from ISTAT and ERA5, described in \citet{MasselotGasparrini2025ModellingExtensionsMultilocation}
 	\item Temperature-related mortality for 5 age groups: 0-44, 45-64, 65-74, 75-84, 85+ 
 \end{itemize}
+
+Models fitted
+\begin{itemize}
+	\item Classic model (i.e. with typical quadratic B-spline and knots)
+	\item Convex on the overall cumulative only
+	\item Regular knots with 10 degrees of freedom on exposure dimension, with convexity on overall cumulative
+\end{itemize}
+
+Results (Figure \ref{fig:application})
+\begin{itemize}
+	\item The classic model is unstable and wiggly, especially for younger age groups
+	\item The constrained models stabilise the estimated overall cumulative association avoiding dips at the bounds of the domain.
+	\item Increasing degrees of freedom has a marginal impact on the estimated overall cumulative association with the constraint
+\end{itemize}
+
+Performances (Table \ref{tab:applperf})
+\begin{itemize}
+	\item Convex classic model improves qAIC upon the classic model
+	\item The high df has higher qAIC due to the increase in degrees of freedom (from 20 to 40)
+	\item In some models it is still only marginally higher than the classic model
+\end{itemize}
+
+\begin{figure}[h]
+	\includegraphics[width=\textwidth]{Fig4.pdf}
+	\caption{Overall cumulative association between daily temperature and mortality for five age groups, fitted by three different models. The classic model corresponds to an unconstrained DLNM with knots paced at the 10th, 75th and 90th percentiles on the exposure dimension. The convex classic model adds a convexity constraint on the overall cumulative association, while the convex high df model corresponds to 10 degrees of freedom with regular knots and a convexity constraint on the overall cumulative association. Bands correspond to 95\% confidence intervals.}
+	\label{fig:application}
+\end{figure}
+
+\begin{table}[h]
+	\caption{Quasi Akaike Information Criterion (qAIC) of each model in the application, corrected by the constraints. For a given age-group, the lowest qAIC is indicated in \textbf{bold}.}
+	\input{figures/Tab2.txt}
+	\label{tab:applperf}
+\end{table}
 
 \section{Discussion}
 

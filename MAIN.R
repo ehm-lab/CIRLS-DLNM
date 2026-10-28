@@ -24,7 +24,7 @@ source("simul1_DLM/s12_simulate.R")
 # Second one
 source("simul2_Temperature/s21_scenarios.R")
 source("simul2_Temperature/s22_simulate.R")
-source("simul2_Temperature/s23_plots.R")
+# source("simul2_Temperature/s23_plots.R")
 
 #--------------------
 # Application

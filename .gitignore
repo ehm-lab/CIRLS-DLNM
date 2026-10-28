@@ -8,6 +8,14 @@ simulations/results/
 **/results
 # paths.R
 
+#### Latex
+*.aux
+*.bbl
+*.blg
+*.log
+CIRLS-DLNM_manuscript.pdf
+*.synctex.gz
+
 # History files
 .Rhistory
 .Rapp.history

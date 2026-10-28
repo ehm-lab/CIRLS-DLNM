@@ -109,7 +109,6 @@ cbpars <- list(lag = maxlag,
 # Varying specification
 cblist <- list(
   Classic = list(knots = quantile(X, c(.1, .75, .9), na.rm = T)),
-  df3 = list(df = 3),
   df5 = list(df = 5),
   df7 = list(df = 7),
   df10 = list(df = 10)

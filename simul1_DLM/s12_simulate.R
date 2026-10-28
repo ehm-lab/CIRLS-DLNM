@@ -69,11 +69,12 @@ simures <- foreach(sc = iter(scenarios, by = "row"), .errorhandling = "pass",
   #--------------------
   
   # Get lag-response function
-  true <- 0.1 * truelrfs[[sc$lrf]]
-  ovtrue <- sum(true)
+  lrftrue <- 0.1 * truelrfs[[sc$lrf]]
+  ovtrue <- sum(lrftrue)
+  true <- c(lrftrue, ovtrue)
   
   # Compute cumulative effect
-  pred <- Xhist %*% true
+  pred <- Xhist %*% lrftrue
 
   # Recentre linear predictor according to wanted number of cases
   pred <- pred - log(sum(exp(pred), na.rm = T)) + log(n)
@@ -131,30 +132,33 @@ simures <- foreach(sc = iter(scenarios, by = "row"), .errorhandling = "pass",
       ovsimci <- quantile(ovsims, c(al / 2, 1 - al / 2)) 
       names(ovsimci) <- c("simlow", "simhi")
       ovres <- c(ovres, ovsimci)
+      
+      # Put together LRF and overall estimate
+      estres <- rbind(lrfres, data.frame(lag = "overall", t(ovres)))
 
       # Compute edf and log-likelihood
       ll <- logLik(cm)
       
       # Return results with edf and AIC
-      list(lrf = lrfres, ov = ovres, aic = AIC(ll), edf = attr(ll, "df"))
+      list(res = estres, aic = AIC(ll), edf = attr(ll, "df"))
     })
     
     #----- Extract LRF results
     
     # Extract matfit surfaces
-    fits <- sapply(cmres, function(x) x$lrf$fit)
+    fits <- sapply(cmres, function(x) x$res$fit)
     
     # Estimation error
     matdiff <- fits - true
     
     # "Normal" CIs
-    lows <- sapply(cmres, function(x) x$lrf$normlow)
-    highs <- sapply(cmres, function(x) x$lrf$normhi)
+    lows <- sapply(cmres, function(x) x$res$normlow)
+    highs <- sapply(cmres, function(x) x$res$normhi)
     inc <- lows <= true & highs >= true
     
     # Simulated CIs
-    lows <- sapply(cmres, function(x) x$lrf$simlow)
-    highs <- sapply(cmres, function(x) x$lrf$simhi)
+    lows <- sapply(cmres, function(x) x$res$simlow)
+    highs <- sapply(cmres, function(x) x$res$simhi)
     siminc <- lows <= true & highs >= true
     
     # Extract AICs
@@ -164,7 +168,7 @@ simures <- foreach(sc = iter(scenarios, by = "row"), .errorhandling = "pass",
     #----- Compute detailed performance measures
     
     # Initialise result data.frame
-    detperf <- data.frame(lag = cmres[[1]]$lrf$lag,
+    detperf <- data.frame(lag = cmres[[1]]$res$lag,
         
       # Add true
       true = true,
@@ -192,42 +196,19 @@ simures <- foreach(sc = iter(scenarios, by = "row"), .errorhandling = "pass",
           (1 - rowMeans(siminc, na.rm = T)) / nsim)
     )
     
-    #----- Compute aggregated performance measures for lag-response function
-    
-    # Get dimensions and true
-    # Account for potential failures in some models
-    nl <- NROW(detperf) - 1
-    ns <- sum(!is.na(matdiff[1,])) * nl
-    ind <- 1:nl
-    
-    # Average detailed
-    aggperf <- summarise(detperf, bias = mean(bias), sqbias = mean(bias^2), 
-      empse = mean(empse), mse = mean(mse), 
-      normcov = mean(normcov), simcov = mean(simcov))
-    
-    # Add the performances of overall
-    
-    
-    aggperf <- tail(detperf, 1) |>
-      rename(type = "lag") |>
-      select(!true) |>
-      rbind(aggperf)
-    
     #----- Tidy and return
     
-    # Remove overall from detailed result and add a sample of curves
+    # Add a sample of curves
     colnames(fits) <- sprintf("fit%i", 1:nsim)
     detperf <- cbind(detperf, fits[,seq_len(nsamp)])
-    detperf <- detperf[ind,]
 
-    # Add df and AIC
-    aggperf <- mutate(aggperf, 
+    # DF and AIC
+    aicperf <- data.frame( 
       aic = mean(aics, na.rm = T), aic_se = sd(aics, na.rm = T) / sqrt(nsim),
       edf = mean(dfs, na.rm = T), edf_se = sd(dfs, na.rm = T) / sqrt(nsim))
     
     #----- Return
-    list(detailed = detperf, aggregated = remove_rownames(aggperf))
-    
+    list(detailed = detperf, aic = aicperf)
   })
   
   #----- Put together and return
@@ -245,7 +226,7 @@ simures <- foreach(sc = iter(scenarios, by = "row"), .errorhandling = "pass",
     write_csv_arrow(sprintf("%s/detailed_sc%i.csv", respath, sc$sc))
   
   # Return aggregated results
-  bind_rows(scres$aggregated, .id = "model")
+  bind_rows(scres$aic, .id = "model")
 }
 
 # Add names
@@ -256,4 +237,4 @@ ind <- sapply(simures, inherits, "error")
 
 # Bind and save
 bind_rows(simures[!ind], .id = "sc") |>
-  write_csv_arrow(sprintf("%s/aggregated.csv", respath))
+  write_csv_arrow(sprintf("%s/aic.csv", respath))

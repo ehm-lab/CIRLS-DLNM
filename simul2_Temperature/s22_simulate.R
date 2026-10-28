@@ -86,9 +86,7 @@ simures <- foreach(sc = iter(dgmscen, by = "row"), .errorhandling = "pass",
       # Fit GLM
       cm <- glm(y ~ cb, family = "poisson", method = "cirls.fit", 
         constr = cons)
-      # cm <- glm(y ~ cb + timebasis, family = "poisson", method = "cirls.fit", 
-      #   constr = cons)
-      
+    
       # Simulate coefficients and matfits
       # The tryCatch is a temporary fix for some issues with simulCoef
       simcoefs <- tryCatch(simulCoef(cm, nsim = 10000),
@@ -189,50 +187,10 @@ simures <- foreach(sc = iter(dgmscen, by = "row"), .errorhandling = "pass",
     colnames(fits) <- sprintf("fit%i", 1:ncol(fits))
     detperf <- cbind(detperf, fits[,seq_len(nsamp)])
     
-    #----- Compute aggregated performance measures
-    
-    # To separate full surface from overall
-    tfact <- ifelse(detperf$lag == "overall", "overall", "mat") |> as.factor()
-    
-    # Apply to whole surface and overall cumulative separately
-    aggperf <- tapply(seq_len(nrow(detperf)), tfact, function(ind){
-    
-        # Get dimensions and true
-        # Account for potential failures in some models
-        ns <- length(ind) * sum(!is.na(matdiff[1,]))
-        true <- truevec[ind]
-        
-        # All performances into data.frame
-        data.frame(
-          # Bias
-          bias = mean(matdiff[ind,], na.rm = T),
-          bias_se = sd(matdiff[ind,], na.rm = T) / sqrt(ns),
-              
-          # Standard error
-          empse = sd(fits[ind,], na.rm = T),
-          empse_se = sd(fits[ind,], na.rm = T) / sqrt(2 * (ns - 1)),
-          
-          # MSE
-          mse = mean(matdiff[ind,]^2, na.rm = T),
-          mse_se = sd(matdiff[ind,]^2, na.rm = T) / sqrt(ns),
-          
-          # Normal coverage
-          normcov = mean(inc[ind,], na.rm = T),
-          normcov_se = sqrt(mean(inc[ind,], na.rm = T) * 
-              (1 - mean(inc[ind,], na.rm = T)) / ns),
-          
-          # Simulation coverage
-          simcov = mean(siminc[ind,], na.rm = T),
-          simcov_se = sqrt(mean(siminc[ind,], na.rm = T) * 
-              (1 - mean(siminc[ind,], na.rm = T)) / ns)
-        )
-    })
-    
-    # Put together
-    aggperf <- do.call("rbind", aggperf) |> mutate(type = names(aggperf))
+    #----- Results of AIC and edf
     
     # Add df and AIC
-    aggperf <- mutate(aggperf, 
+    aicres <- data.frame( 
       aic = mean(aics, na.rm = T), aic_se = sd(aics, na.rm = T) / sqrt(nsim),
       edf = mean(dfs, na.rm = T), edf_se = sd(dfs, na.rm = T) / sqrt(nsim))
     
@@ -247,8 +205,8 @@ simures <- foreach(sc = iter(dgmscen, by = "row"), .errorhandling = "pass",
     write_csv_arrow(detperf, sprintf("%s/detailed_dgm%i_mod%i.csv", respath, 
       sc$sc, mod$sc))
     
-    # Return aggregated
-    remove_rownames(aggperf)
+    # Return aic results
+    aicres
   }
   
   #----- Put together and return
@@ -265,4 +223,4 @@ ind <- sapply(simures, inherits, "error")
 
 # Bind and save
 bind_rows(simures[!ind], .id = "sc") |>
-  write_csv_arrow(sprintf("%s/aggregated.csv", respath))
+  write_csv_arrow(sprintf("%s/aic.csv", respath))

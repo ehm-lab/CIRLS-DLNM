@@ -44,8 +44,8 @@ lrfs <- list(
   Peak = function(lag) dnorm(lag, 2, 1.4) / 2,
   
   # Third one: longer lag
-  # Long = function(lag) exp(-lag / 4) / 9
-  Long = function(lag) log(14 - lag + 1) / 55
+  Long = function(lag) exp(-lag / 10) / 11 - 0.022
+  # Long = function(lag) log(14 - lag + 1) / 55
 )
 
 

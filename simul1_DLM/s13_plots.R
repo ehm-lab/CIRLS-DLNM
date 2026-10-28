@@ -34,38 +34,57 @@ detres <- mutate(detres,
     file = NULL) |>
   left_join(scenarios)
 
-#----- Aggregated results
+#----- Aggregate results
 
-# Read
-aggres <- read.csv(sprintf("%s/aggregated.csv", respath))
+# Aggregate LRF results (excluding overall)
+aggres <- subset(detres, lag != "overall") |>
+  summarise(absbias = mean(abs(bias)), 
+    empse = sqrt(mean(empse^2)), 
+    mse = mean(mse), 
+    normcov = mean(normcov), simcov = mean(simcov),
+    .by = c("model", "lrf"))
 
-# Add scenario info
-aggres <- left_join(aggres, scenarios)
+# Get overall
+ovres <- mutate(detres, absbias = abs(bias)) |>
+  subset(lag == "overall", colnames(aggres))
+
+# Put together
+aggres <- bind_rows(list(LRF = aggres, Overall = ovres), .id = "type")
 
 # Code factor levels
 aggres <- mutate(aggres, lrf = factor(lrf, levels = names(lrfs)),
-  model = factor(model, levels = names(conslist)),
-  type = factor(type, c("lrf", "overall"), c("LRF", "Overall")))
+  model = factor(model, levels = names(conslist)))
 
 #-------------------------
 # Figure: Sample curves
 #-------------------------
 
-# Order factors
-detres <- mutate(detres, lrf = factor(lrf, levels = names(lrfs)), 
-  model = factor(model, levels = names(conslist)))
+# Remove the estimate for overall association
+plotres <- subset(detres, lag != "overall") |>
+  # Factors for plotting
+  mutate(lrf = factor(lrf, levels = names(lrfs)), 
+    model = factor(model, levels = names(conslist)),
+    lag = as.integer(lag))
 
 # Colors of average curves
+# colpals <- list(
+#   Short = c(Unconstrained = 4, Bound = 3, Decreasing = 3),
+#   Peak = c(Unconstrained = 4, Bound = 3, Decreasing = 2),
+#   Long = c(Unconstrained = 4, Bound = 2, Decreasing = 3)
+# )
+pal <- c(scico(1, begin = 0.4, end = 0.4, pal = "cork"), # Uncons
+  scico(1, begin = 0.7, end = 0.7, pal = "cork"), # Good
+  scico(1, begin = 0.8, end = 0.8, pal = "vik")) # Bad
 colpals <- list(
-  Short = c(Unconstrained = 4, Bound = 3, Decreasing = 3),
-  Peak = c(Unconstrained = 4, Bound = 3, Decreasing = 2),
-  Long = c(Unconstrained = 4, Bound = 2, Decreasing = 3)
+  Short = c(Unconstrained = pal[1], Bound = pal[2], Decreasing = pal[2]),
+  Peak = c(Unconstrained = pal[1], Bound = pal[2], Decreasing = pal[3]),
+  Long = c(Unconstrained = pal[1], Bound = pal[3], Decreasing = pal[2])
 )
 
 #----- Create plot basic layout 
 
 # Initialise the plot with theme elements
-pl <- ggplot(detres) + theme_bw() + 
+pl <- ggplot(plotres) + theme_bw() + 
   theme(panel.grid.minor = element_blank(),
     strip.placement = "outside",
     strip.background = element_blank(),
@@ -86,7 +105,7 @@ lrfplots <- sapply(seq_along(lrfs), \(m){
   
   # Change data
   lrfnm <- names(lrfs)[m]
-  lrfres <- subset(detres, lrf == lrfnm)
+  lrfres <- subset(plotres, lrf == lrfnm)
   
   # Set coordinates and title
   lrfpl <- pl + coord_cartesian(ylim = 
@@ -123,21 +142,23 @@ ggsave("manuscript/figures/Fig1.pdf", height = 9, width = 10)
 #----- Reorganise table
 
 # Variables to select and arranging order
-arrvars <- c("lrf", "model")
-dispmeas <- c('Absolute bias' = "bias", "Standard Error" = "empse", MSE = "mse",
-  Coverage = "simcov")
+arrvars <- c(Estimate = "type", 'True LRF' = "lrf", Model = "model")
+dispmeas <- c('Absolute bias' = "absbias", "Standard Error" = "empse", 
+  RMSE = "mse", Coverage = "normcov")
 
 # Select variables, results and order
-tabdat <- subset(aggres, type == "Overall") |>
-  select(all_of(arrvars), all_of(dispmeas)) |>
-  arrange(pick(all_of(arrvars)))
+tabdat <- select(aggres, all_of(arrvars), all_of(dispmeas)) |>
+  arrange(pick(all_of(names(arrvars))))
 
-# Compute absolute bias
-tabdat$`Absolute bias` <- abs(tabdat$`Absolute bias`)
+# Compute RMSE
+tabdat$RMSE <- sqrt(tabdat$RMSE)
 
 # Find the lowest value for each LRF type
-best <- summarise(tabdat, across(names(dispmeas), which.min), 
-  Coverage = which.min(abs(Coverage - .95)), .by = lrf)
+# best <- summarise(tabdat, across(names(dispmeas), which.min), 
+#   Coverage = which.min(abs(Coverage - .95)), .by = names(arrvars)[1:2])
+best <- reframe(tabdat, across(names(dispmeas), ~ .x == min(.x)), 
+  Coverage = abs(Coverage - .95) == min(abs(Coverage - .95)), 
+  .by = names(arrvars)[1:2])
 
 #----- Create latex table
 
@@ -145,17 +166,21 @@ best <- summarise(tabdat, across(names(dispmeas), which.min),
 tab <- kbl(tabdat[,-1], format = "latex", digits = 4, booktabs = T)
 
 # Add group row and bold for best model
-for (i in names(lrfs)){ 
-  tab <- pack_rows(tab, i, min(which(tabdat$lrf == i)),
-      max(which(tabdat$lrf == i)))
+grpvar <- names(arrvars)[1]
+for (i in unique(tabdat[[grpvar]])){ 
+  tab <- pack_rows(tab, sprintf("Estimate: %s", i), 
+    min(which(tabdat[[grpvar]] == i)), max(which(tabdat[[grpvar]] == i)))
 }
 
 # Add bold
 for (j in names(dispmeas)) {
-  bvec <- rep(F, NROW(tabdat))
-  bvec[(seq_len(length(lrfs)) - 1) * length(conslist) + best[[j]]] <- T
-  tab <- column_spec(tab, column = which(names(tabdat[,-1]) == j), bold = bvec)
+  # bvec <- rep(F, NROW(tabdat))
+  # bvec[(seq_len(length(lrfs)) - 1) * length(conslist) + best[[j]]] <- T
+  tab <- column_spec(tab, column = which(names(tabdat[,-1]) == j), bold = best[[j]])
 }
+
+# Merge some cells
+tab <- collapse_rows(tab, columns = 1, valign = "top", latex_hline = "major")
 
 # Export table
 writeLines(tab, "manuscript/figures/Tab1.txt")
