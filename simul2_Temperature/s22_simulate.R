@@ -91,7 +91,7 @@ simures <- foreach(sc = iter(dgmscen, by = "row"), .errorhandling = "pass",
       # The tryCatch is a temporary fix for some issues with simulCoef
       simcoefs <- tryCatch(simulCoef(cm, nsim = 10000),
         warning = function(w) NULL)
-      if (is.null(simcoefs)) return(NULL)
+      if (is.null(simcoefs)) return(data.frame(fit = NA, low = NA, hi = NA))
       
       # Extract variance-covariance matrix
       v <- var(simcoefs)
@@ -101,56 +101,34 @@ simures <- foreach(sc = iter(dgmscen, by = "row"), .errorhandling = "pass",
       cp <- crosspred(cb, coef = coef(cm)[ind], vcov = v[ind, ind], 
         cen = cen, at = seqvar, model.link = "log")
       fit <- c(cp$matfit)
-      normlow <- fit - z * c(cp$matse)
-      normhi <- fit + z * c(cp$matse)
+      low <- fit - z * c(cp$matse)
+      hi <- fit + z * c(cp$matse)
       
       # Extract overall cumulative
       ovfit <- cp$allfit
-      ovnormlow <- cp$allfit - z * cp$allse
-      ovnormhi <- cp$allfit + z * cp$allse
+      ovlow <- cp$allfit - z * cp$allse
+      ovhi <- cp$allfit + z * cp$allse
       
-      # Simulated matfits
-      sims <- Xpred %*% t(simcoefs[,ind])
-      simci <- apply(sims, 1, quantile, c(al / 2, 1 - al / 2)) 
-      
-      # Simulated overall cumulative
-      ovsims <- Xpredall %*% t(simcoefs[,ind])
-      ovsimci <- apply(ovsims, 1, quantile, c(al / 2, 1 - al / 2)) 
-
       # Stack LRF and overall results
       dfres <- data.frame(fit = c(fit, ovfit), 
-        normlow = c(normlow, ovnormlow), normhi = c(normhi, ovnormhi), 
-        simlow = c(simci[1,], ovsimci[1,]), simhi = c(simci[2,], ovsimci[2,]))
+        low = c(low, ovlow), hi = c(hi, ovhi))
       
-      # Compute edf and log-likelihood
-      ll <- logLik(cm)
-      
-      # Return results with edf and AIC
-      list(res = dfres, aic = AIC(ll), edf = attr(ll, "df"))
+      # Return
+      dfres
     })
     
     #----- Extract simulated results
     
-    # Extract matfit surfaces
-    fits <- lapply(cmres, function(x) x$res$fit) |> do.call(what = cbind)
+    # Transpose list and create matrices
+    cmres <- list_transpose(cmres) |> 
+      lapply(\(x) do.call(cbind, x))
     
     # Estimation error
     truevec <- c(truelong, ovtrue)
-    matdiff <- fits - truevec
+    matdiff <- cmres$fit - truevec
     
-    # "Normal" CIs
-    lows <- lapply(cmres, function(x) x$res$normlow) |> do.call(what = cbind)
-    highs <- lapply(cmres, function(x) x$res$normhi) |> do.call(what = cbind)
-    inc <- lows <= truevec & highs >= truevec
-    
-    # Simulated CIs
-    lows <- lapply(cmres, function(x) x$res$simlow) |> do.call(what = cbind)
-    highs <- lapply(cmres, function(x) x$res$simhi) |> do.call(what = cbind)
-    siminc <- lows <= truevec & highs >= truevec
-    
-    # Extract AICs
-    aics <- lapply(cmres, "[[", "aic") |> unlist()
-    dfs <- lapply(cmres, "[[", "edf") |> unlist()
+    # Coverage
+    inc <- cmres$low <= truevec & cmres$hi >= truevec
     
     #----- Compute detailed performance measures
     
@@ -162,37 +140,25 @@ simures <- foreach(sc = iter(dgmscen, by = "row"), .errorhandling = "pass",
         
       # Bias
       bias = rowMeans(matdiff, na.rm = T),
-      bias_se = apply(fits, 1, function(x) sqrt(var(x, na.rm = T)/nsim)),
+      bias_se = apply(cmres$fit, 1, function(x) sqrt(var(x, na.rm = T)/nsim)),
         
       # Standard error
-      empse = apply(fits, 1, sd, na.rm = T),
-      empse_se = apply(fits, 1, sd, na.rm = T) / sqrt(2 * (nsim - 1)),
+      empse = apply(cmres$fit, 1, sd, na.rm = T),
+      empse_se = apply(cmres$fit, 1, sd, na.rm = T) / sqrt(2 * (nsim - 1)),
         
       # MSE
       mse = rowMeans(matdiff^2, na.rm = T),
       mse_se = apply(matdiff^2, 1, sd, na.rm = T) / sqrt(nsim),
         
       # Normal coverage
-      normcov = rowMeans(inc, na.rm = T),
-      normcov_se = sqrt(rowMeans(inc, na.rm = T) * 
-          (1 - rowMeans(inc, na.rm = T)) / nsim),
-        
-      # Simulation coverage
-      simcov = rowMeans(siminc, na.rm = T),
-      simcov_se = sqrt(rowMeans(siminc, na.rm = T) * 
-          (1 - rowMeans(siminc, na.rm = T)) / nsim)
+      cov = rowMeans(inc, na.rm = T),
+      cov_se = sqrt(rowMeans(inc, na.rm = T) * 
+          (1 - rowMeans(inc, na.rm = T)) / nsim)
     )
     
     # Add a few fitted curves
-    colnames(fits) <- sprintf("fit%i", 1:ncol(fits))
-    detperf <- cbind(detperf, fits[,seq_len(nsamp)])
-    
-    #----- Results of AIC and edf
-    
-    # Add df and AIC
-    aicres <- data.frame( 
-      aic = mean(aics, na.rm = T), aic_se = sd(aics, na.rm = T) / sqrt(nsim),
-      edf = mean(dfs, na.rm = T), edf_se = sd(dfs, na.rm = T) / sqrt(nsim))
+    colnames(cmres$fit) <- sprintf("fit%i", 1:ncol(cmres$fit))
+    detperf <- cbind(detperf, cmres$fit[,seq_len(nsamp)])
     
     #----- Export the results
     
@@ -205,22 +171,21 @@ simures <- foreach(sc = iter(dgmscen, by = "row"), .errorhandling = "pass",
     write_csv_arrow(detperf, sprintf("%s/detailed_dgm%i_mod%i.csv", respath, 
       sc$sc, mod$sc))
     
-    # Return aic results
-    aicres
+    # Report
+    NULL
   }
   
-  #----- Put together and return
-
-  # Return aggregated results
-  bind_rows(dgmres, .id = "model")
+  # Return
+  NULL
 }
 
+# Finish line
+cat("Success!\n", file = "simul2_Temperature/trace.txt", append = T)
+
 # Add names
-names(simures) <- scenarios$sc
+names(simures) <- dgmscen$sc
 
 # Check errors
-ind <- sapply(simures, inherits, "error")
-
-# Bind and save
-bind_rows(simures[!ind], .id = "sc") |>
-  write_csv_arrow(sprintf("%s/aic.csv", respath))
+errind <- sapply(simures, inherits, "error")
+cat("Failed simulations: ", paste(which(errind), collapse = ", "), 
+  file = "simul2_Temperature/trace.txt", append = T)

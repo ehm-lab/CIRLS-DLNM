@@ -14,7 +14,7 @@ source("packages.R")
 #----- For simulations
 
 # Number of simulations
-nsim <- 10000
+nsim <- 5000
 
 # Confidence interval level
 al <- .05
@@ -126,13 +126,13 @@ conslist = list(
   Unconstrained = NULL,
   
   # Increasing
-  Increase = ~ shape(cb, dim = "var", shape = "inc"),
+  'Surface:increase' = ~ shape(cb, dim = "var", shape = "inc"),
   
   # Convex
-  Convex = ~ shape(cb, dim = "var", shape = "cvx"),
+  'Surface:convex' = ~ shape(cb, dim = "var", shape = "cvx"),
   
   # Convex but overall only
-  'Overall convex' = ~ shape(cb, dim = "var", shape = "cvx", overall = T)
+  'Overall:convex' = ~ shape(cb, dim = "var", shape = "cvx", overall = T)
   
 )
 

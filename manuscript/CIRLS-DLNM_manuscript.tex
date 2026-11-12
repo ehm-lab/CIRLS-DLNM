@@ -13,6 +13,7 @@
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage{multirow}
+\usepackage{xcolor}
 
 %%%%% Styles
 \bibliographystyle{plainnat}
@@ -22,21 +23,19 @@
 
 %%%%% Metadata
 % Title
-\title{Shape-constrained distributed lag non-linear models}
+\title{Shape and boundary constraints for distributed lag linear and non-linear models}
 % Date
 \date{October 2026}
 
 % Authors
 \author[1]{Pierre Masselot}
 \author[1]{Devon Nenon}
-\author[2]{Jacopo Vanoli}
-\author[3]{Zaid Chalabi}
+\author[2]{Zaid Chalabi}
 \author[1]{Antonio Gasparrini}
 
 % Affiliations
 \affil[1]{Environment \& Health Modelling (EHM) Lab, Department of Public Health Environments \& Society, London School of Hygiene \& Tropical Medicine, London, UK}
-\affil[2]{Institute of Social and Preventive Medicine (ISPM), University of Bern, Bern, Switzerland}
-\affil[3]{UCL Institute for Environmental Design and Engineering, The Bartlett School of Environment, Energy and Resources, University College London, London, UK}
+\affil[2]{UCL Institute for Environmental Design and Engineering, The Bartlett School of Environment, Energy and Resources, University College London, London, UK}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Body
@@ -53,165 +52,107 @@ Journal: \textbf{Biostatistics}
 
 \section{Introduction}
 
-\textbf{Introduction to DLNMs}
-\begin{itemize}
-	\item Ubiquitous in environmental epi and used in other medical statistics areas
-	\item They allow flexibly modelling nonlinear and delayed associations
-	\item The crossbasis allows to plug DLNMs into any linear models including GLMs, Cox, Conditional models etc.
-	\item Some examples of use: temperature-related mortality, preterm births, hospital admissions, etc.
-\end{itemize} 
+Distributed lag nonlinear models (DLNM) have become ubiquitous in environmental epidemiology with their ability to estimate complex nonlinear and delayed associations between an exposure and an outcome \citep{GasparriniEtAl2010DistributedLagNonlinear}. They combine generalised additive models \citep[GAM]{Wood2017GeneralizedAdditiveModels} to distributed lag models \citep[DLM]{Almon1965DistributedLagCapital, Schwartz2000DistributedLagAir}, allowing them to model a wide range of possible exposure- and lag-response shapes. As a result, DLNMs have been extensively applied to study air pollution and non-optimal temperature-related mortality \citep{GasparriniEtAl2015MortalityRiskAttributable, MasselotEtAl2023ExcessMortalityAttributed, LiuEtAl2019AmbientParticulateAir} and hospital admissions \citep{FlowerEtAl2026ExtremeHeatCausespecific} among others. They are additionally used to estimate specific features of environment-health associations, such as vulnerability windows during pregnancy \citep[also Maxine's paper]{WuEtAl2018AssociationsMaternalWeekly} or the minimum mortality temperature (MMT), an indicator of populations adaptation to temperature \citep{YuanEtAl2025ClimateChangeHuman}. Beyond environmental epidemiology, DLNMs have been used in infectious disease modelling \citep{FajgenblatEtAl2024EvaluatingDirectEffect}, ecology \citep{XuEtAl2024EvaluationForestEcosystem} and hydrology \citep{LeEtAl2020QuantitativeFlowEcologyRelationships}.
 
-\textbf{Limitations of DLNMs} 
-\begin{itemize}
-	\item Complex models that necessitate many parameters for flexibility
-	\item Requires large number of cases for stable estimation \citep{ArmstrongEtAl2020SampleSizeIssues}
-	\item Can result in unrealistic and biased estimates in low-power situations. This is illustrated in the simulations of this paper.
-\end{itemize}
+The flexibility of DLNMs comes at the cost of a complex parametrisation. Indeed, DLNMs adopt a tensor product approach to estimating exposure-lag-response surfaces, that is of an outer product between sets of basis functions on the exposure and on the lag dimensions, an approach often referred to as cross-basis \citep{Armstrong2006ModelsRelationshipAmbient}. This means the number of parameters to estimate quickly grows under flexible specifications, with the typical temperature-mortality association requiring the estimation of 20 regression coefficients for temperature alone for instance \citep{GasparriniEtAl2015MortalityRiskAttributable}. The number of parameters to estimate further grows quadratically in multi-exposure situations or when interactions are introduced for effect modification \citep{GasparriniEtAl2015TemporalVariationHeat, StafoggiaEtAl2023JointEffectHeat}. 
 
-\textbf{Imposing shape constraints}
-\begin{itemize}
-	\item We often assume plausible shapes for exposure or lag-response functions
-	\item Examples: non-decreasing effect of pollutants\citep{PappinEtAl2019ExaminingShapeAssociation}, vanishing lags to zero \citep{SylvestreAbrahamowicz2009FlexibleModelingCumulative}, convex for temperature \citep{TobiasEtAl2021GeographicalVariationsMinimum}
-	\item Well chosen shape constraints forces plausible shapes while retaining flexibility in the estimated association
-	\item Regularises the estimated association
-\end{itemize}
+The number of parameters needed to estimate full exposure-lag-response surfaces by DLNM becomes prohibitively high when studying smaller population with low number of cases \citep{ArmstrongEtAl2020SampleSizeIssues}. In such cases, estimates become highly unstable, often resulting in unrealistic surface estimates. This affects all summaries derived from DLNMs including overall cumulative associations \citep{GasparriniArmstrong2013ReducingMetaanalysingEstimates}, MMTs and attributable numbers \citep{GasparriniLeone2014AttributableRiskDistributed}. The simulation study in appendix provides examples of unrealistic associations obtained with small datasets. This has led to the development of more stable estimators like the penalised \citep{GasparriniEtAl2017PenalizedFrameworkDistributed} or spatially structured DLNM \citep{Quijal-ZamoranoEtAl2024SpatialBayesianDistributed}. More stability can also be achieved through the study design for instance through two-stage analyses \citep{MasselotGasparrini2025ModellingExtensionsMultilocation} or case time series \citep{Gasparrini2021CaseTimeSeries}. However, the stability of such strategies comes from the pooling of several populations, which still requires large databases. Crucially, none of these strategies actually prevent unrealistic estimates to occur.
 
-\textbf{Shape constrained regression}
-\begin{itemize}
-	\item Early examples: isotonic and convex regression \citep{BarlowBrunk1972IsotonicRegressionProblem, MeyerWoodroofe2000DegreesFreedomShaperestricted}
-	\item Splines have become more popular for shape-constrained regression \citep{Ramsay1988MonotoneRegressionSplines, Meyer2008InferenceUsingShaperestricted, PyaWood2015ShapeConstrainedAdditive}
-	\item No method currently exist to apply shape-constraints when distributed lags are involved, or to apply complex shape-constraints directly on lag-response functions
-\end{itemize}
+There are many situations in which one can reasonably assume specific shapes in lag- or exposure-response functions. For instance, the effect of air pollutants on health will be expected to increase with concentration \citep{PappinEtAl2019ExaminingShapeAssociation} and to vanish towards zero with lags \citep{SylvestreAbrahamowicz2009FlexibleModelingCumulative}. Similarly, it is natural to assume heat and cold to both increase mortality, resulting in a convex temperature exposure-response association. Applying well-chosen constraints on the shape of lag- or exposure-response functions regularises the estimate, allows avoiding unrealistic estimates while still retaining flexibility in the estimate. For instance, a convex-constrained function can range from being linear to J- or U-shaped, all common shapes found in temperature-mortality studies \citep{GasparriniEtAl2015MortalityRiskAttributable}. 
 
-\textbf{Objectives of this development}
-\begin{itemize}
-	\item Method to apply shape-constraints to DLNMs
-	\item Shape-constrained exposure-response, lag-response function or both
-	\item Allows a wide range of shape-constraints
-	\item We base the estimation on the CIRLS framework 
-	\item Allows for inference and model selection
-\end{itemize}
+There is a rich literature on imposing shape and other constraints on nonlinear regression estimates. Early examples include isotonic and convex regressions that are nonparametric scatterplot smoothing estimates \citep{BarlowBrunk1972IsotonicRegressionProblem, MeyerWoodroofe2000DegreesFreedomShaperestricted}. Since then, spline bases have been increasingly used for shape-constrained regression, either through B-splines \citep{PyaWood2015ShapeConstrainedAdditive} and P-splines \citep{HofnerEtAl2016UnifiedFrameworkConstrained}, or spline bases specifically designed for shape-constrained regression \citep{Ramsay1988MonotoneRegressionSplines, Meyer2008InferenceUsingShaperestricted}. Practically, such constraints can be applied with the constrained iteratively reweighted least squares (CIRLS) framework \citep[\colorbox{yellow}{CIRLS-Shape and update CIRLS-GLM}]{MasselotEtAl2026ConstrainedIterativelyReweighted}. However, no method currently exists to account for lags in shape-constrained regression, whether it is constraining the exposure-response function when lags are involved or constraining the lag-response function.
+
+In this contribution, we propose a general method for applying constraints to either the exposure-response or lag-response dimensions of DLNMs. We focus on two types of constraints allowing a wide variety of assumptions on exposure-lag-response surfaces: i) shape-constraints that cover monotonic and convex or concave curves among other, and ii) bound-constraints that impose specific behaviours at the boundaries of the observed exposure or lag domains. This extends the CIRLS framework \citep[\colorbox{yellow}{update}]{MasselotEtAl2026ConstrainedIterativelyReweighted} allowing easy and straightforward application of constrained DLNM within a unified framework. It benefit for existing statistical infrastructure for inference and model selection among others.
 
 \textbf{Outline of the paper}
 
-
 \section{The DLNM framework} 
 
-Distributed lag nonlinear models \citep{GasparriniEtAl2010DistributedLagNonlinear} express conditional expectation of a response $y_i$ measured at regular time intervals $t$ as a nonlinear function of lagged occurrences of an exposure $x_t$ as:
-
+Our objective is to model the association between a response $y_t$ measured at regular times $t = 1,...,n$ and a lagged exposure vector $\bm{x}_t = \left[x_{t-l_0}, ..., x_{t-L}\right]$ where $\left[l_0, L\right]$ defines the lag range. It typically involves time series data design although other designs are possible \citep{Gasparrini2014ModelingExposureLag}. In DLNMs, the association is represented by the bivariate function:
 \begin{equation} \label{eq:DLNM}
-	\mathbb{E}(y_t) = \sum_{l=0}^L f(x_{t-l}, l)
+	\mathbb{E}(y_t | \bm{x}_t) = \sum_{l=l_0}^L f \cdot w(x_{t-l}, l)
 \end{equation}
 
-\begin{itemize}
-	\item $f(x_{t-l}, l)$ is a surface that represents an association with exposure $x_{t-l}$ and its lag $l$
-	\item In practice model (\ref{eq:DLNM}) typically includes covariates but we ignore them now for ease of exposition
-\end{itemize}
-
-The bivariate association is represented by a tensor product of the form:
-
+The bivariate association $f \cdot w(x_{t-l}, l)$ is composed of two marginal functions, the exposure-response function $f(x)$ ($x \in \left[x_-, x_+ \right]$) and lag-response function $w(l)$ ($l \in \left\{l_0, ..., L \right\}$), which are parametrised through basis functions \citep{GasparriniEtAl2010DistributedLagNonlinear}. For ease of exposition, we will assume the basis functions are B-splines of order $q$ and $r$, denoted $a_j^{(q)}(x)$ and $b_k^{(r)}(l)$ for exposure-response and lag-response functions, respectively. However, the DLNM framework integrates many more possible bases, while the constraints can also be applied on other types of bases(\colorbox{yellow}{cite CIRLS-Shape}). Using the basis representation, the bivariate function of Equation (\ref{eq:DLNM}) is estimated through a tensor product as:
 \begin{equation} \label{eq:tensor}
 	\begin{aligned}
-		f(x_{t-l}, l) &= \sum_{j=1}^J \sum_{k=1}^K \theta_{jk} a_j(x_{t-l}) b_k(l) \\
-		&= \bm{a}_{x_{t-l}}^T \bm{\Theta} \bm{b}_{l} \\
-		&= \left[\bm{a}_{x_{t-l}}^T \otimes \bm{b}_{l}^T \right] \bm{\theta} 
+		f \cdot w(x_{t-l}, l) &= \sum_{j=1}^J \sum_{k=1}^K \theta_{jk} a_j^{(q)}(x_{t-l}) b_k^{(r)}(l) \\
+		&= {\bm{a}_{x_{t-l}}^{(q)}}^T \bm{\Theta} \bm{b}_{l}^{(r)} \\
+		&= \left(\bm{a}_{x_{t-l}}^{(q)} \otimes \bm{b}_{l}^{(r)} \right)^T \bm{\theta} 
 	\end{aligned}	
 \end{equation}
-\begin{itemize}
-	\item $a_j(x_{t-l})$ and $b_k(l)$ are sets of basis functions evaluated at $x_{t-l}$ and $l$, and put together in vectors $\bm{a}_{x_{t-l}}$ and $\bm{b}_{l}$, respectively 
-	\item $\bm{\Theta}$ contains $\theta_{jk}$ at row $j$ and column $k$, and $\bm{\theta} = \text{vec}(\bm{\Theta})$ is a vector formed by stacking the columns of $\bm{\Theta}$
-	\item $\otimes$ represents the Kronecker product
-\end{itemize}
+where the vectors $\bm{a}_{x_{t-l}}^{(q)}$ and $\bm{b}_{l}^{(r)}$ contain the $J$ and $K$ basis functions  $a_j^{(q)}(x_{t-l})$ and $b_k^{(r)}(l)$, respectively. The $J \times K$ matrix $\bm{\Theta}$ contains the coefficient $\theta_{jk}$ at row $j$ and column $k$, and $\bm{\theta} = \text{vec}(\bm{\Theta})$ is a vector formed by stacking the columns of $\bm{\Theta}$. The operator $\otimes$ represents the Kronecker product.
 
 Plugging equation (\ref{eq:tensor}) in the regression (\ref{eq:DLNM}), we obtain
-
 \begin{equation} \label{eq:crossbasis}
 	\begin{aligned}
-		\mathbb{E}(y_t) &= \sum_{l=0}^L \left[\bm{a}_{x_{t-l}} \otimes \bm{b}_{l} \right] \bm{\theta}  \\
-		&= \bm{w} \bm{\theta}
+		\mathbb{E}(y_t) &= \sum_{l=l_0}^L \left(\bm{a}_{x_{t-l}}^{(q)} \otimes \bm{b}_{l}^{(r)} \right)^T \bm{\theta}  \\
+		&= \bm{w}_t^T \bm{\theta}
 	\end{aligned}
 \end{equation}
-\begin{itemize}
-	\item The $J \times K$ dimensional vector $\bm{w}$ is called the cross-basis
-	\item The cross-basis $\bm{w}$ can then be used as new variables in any regression model with associated parameter vector $\bm{\theta}$
-	\item Can be used with GLMs, Cox proportional hazard models, etc.
-\end{itemize}
+The vector $\bm{w}_t$ is often called the cross-basis vector, and contains the $JK$ variables defined by the tensor product in Equation (\ref{eq:tensor}), summed over lags $l \in \left\{l_0, ..., L \right\}$. In practice, each lagged observation is expanded to obtain a full $n - (L-l_0) \times KL$ cross-basis matrix $\bm{W}$ which is then plugged into any regression model, typically a Poisson one in environmental epidemiology. Further details on the DLNM algebra are found elsewhere \citep{GasparriniEtAl2010DistributedLagNonlinear}. Note that we adopted here a slightly different approach to derive the cross-basis vector $\bm{w}_t$, allowing us to introduce constraints more easily below.
 
-\section{Shape constrained DLNM}
+\section{Constraining DLNMs} 
 
-Shape-constraints are more easily applied with B-spline bases, therefore in this section we introduce shaped constrained DLNM assuming $\bm{a}_{x_{t-l}}$ and $\bm{b}_{l}$ represent B-spline bases of order $m$ with regular knots. Examples of shape constraints with other bases are shown in supplementary materials and developed in a related paper [CIRLS-Shape manuscript]. 
+\subsection{The CIRLS framework} \label{sec:cirls}
 
-We introduce two families of shape constraint: i) derivative-based constraints (what is usually referred to as shape constraints) and ii) boundary constraints. Constraints can be applied either on the exposure or lag dimension of the DLNM surface.
+The CIRLS framework provides a method to estimate generalised linear models (GLM) subject to linear constraints, that is \citep{MasselotEtAl2026ConstrainedIterativelyReweighted}:
+\begin{equation} \label{eq:CIRLS}
+	\begin{aligned}
+		g(\mathbb{E}(y_t)) &= \mathbf{z}_t^{T}\bm{\beta} \\
+		\text{subject to} \quad & \bm{b_l} \le \bm{C}\bm{\beta} \le \bm{b_u}
+	\end{aligned}
+\end{equation}
+where $y_t$ follows a distribution of the exponential family, $g()$ is a link function, $\mathbf{z}_t$ is a vector of predictors that contains the cross-basis $\bm{w}_t$ along with potential covariates, and $\bm{\beta}$ a vector of coefficients, including $\bm{\theta}$. The GLM is subject to $m$ linear constraints, encoded by the $m \times p$ matrix $\bm{C}$, as well as lower and upper bound vectors $\bm{b_l}$ and $\bm{b_u}$, respectively. 
+
+In the context of DLNMs, the predictor vector $\bm{z}_t$ includes both the cross-basis vector $\bm{w}_t$ and additional covariates $\bm{v}_t$. Therefore, we also partition the coefficient vector $\bm{\beta}^T = \left[\bm{\theta}^T \; \bm{\eta} \right]$ and the constraint matrix $\bm{C} = \left[\bm{C}_{\theta} \bm{0} \right]$. Note that the covariate can also be constrained in which case $\bm{C}$ becomes block-diagonal. Our objective in this paper is to define appropriate constraint matrices $\bm{C}_{\theta}$ for various constraints on the DLNM exposure-lag-response surface. 
 
 \subsection{Shape constraints}
 
-Constraints based on the partial derivative of order $p$ of the surface, that is for $x$ for
+In this section, we describe how to impose constraints on the shape of the exposure-response function $f(x)$. We identify three main types of shape constraints: i) sign constraints (positive or negative), ii) monotonicity constraints (increasing or decreasing), and iii) convexity or concavity constraints. Formally, they are all defined through the derivative of the exposure response function, that is $f(x)$ must respect $f^{(o)}(x) \geq 0 \; (\leq 0)$. The order $o$ of the derivative indicates the shape with $o=0$ for positive (negative), $o=1$ for monotone increasing (decreasing) and $o=2$ for convex (concave). 
 
-\begin{equation} \label{eq:deriv}
-	\frac{\partial^p f(x,l)}{\partial x^p} \geq 0 \; (\leq 0)
+Assuming the exposure-response function is expressed through B-splines, \textit{i.e.} $f(x) = {\bm{a}_x^{(q)}}^T \bm{\theta}_x$, the derivative has the form \citep[p.116]{deBoor1978PracticalGuideSplines}:
+\begin{equation} \label{eq:splineDeriv}
+	f^{(o)}(x) = {\bm{a}_x^{(q-o)}}^T \bm{D}^{(o)} \bm{\theta}_x
 \end{equation}
+where $\bm{D}^{(o)}$ is the difference matrix of order $o$ \citep{ZhouWolfe2000DerivativeEstimationSpline}, shown in supplementary materials. Equation (\ref{eq:splineDeriv}) indicates that derivatives of B-splines can be expressed through B-spline bases of reduced order $q-o$ and differentiated coefficients. 
 
-\begin{itemize}
-	\item and equivalently for $l$
-	\item $p=0$ indicates non-negative (non-positive) surface
-	\item $p=1$ represents non-decreasing (non-increasing) surface $x$
-	\item $p=2$ represents a convex (concave) function over $x$
-	\item This can be applied over lags $l$ by taking the partial derivative with respect to $l$
-\end{itemize}
-
-In this context, B-splines possess two important properties
-\begin{itemize}
-	\item They are always non-negative by construction, \emph{i.e.} $a_j(x) \geq 0$ and $b_k(l) \geq 0$
-	\item Their derivative is obtained by differentiating the coefficient vector with lower order B-spline bases \citep{ZhouWolfe2000DerivativeEstimationSpline}
-	
-\end{itemize}
-
-With the tensor product representation of Equation (\ref{eq:tensor}), we have the following partial derivative
-
+Extending to the exposure-lag-response surface, shape-constraints on the exposure-response dimension imply constraining the partial derivative:
+\begin{equation} \label{eq:partialDeriv}
+	\frac{\partial^o f \cdot w(x, l)}{\partial x^o} \geq 0 \; (\leq 0)
+\end{equation}
+With the tensor product representation from Equation (\ref{eq:tensor}), the differentiation is performed only on the exposure dimension. This means the partial derivative is written:
 \begin{equation} \label{eq:derivTensor}
 \begin{aligned}
-	\frac{\partial^p f(x,l)}{\partial x^p} &= {\bm{a}_{x}^{(m-p)}}^T \bm{D}_p \bm{\Theta} \bm{b}_{l}\\
-	&= \left({\bm{a}_{x}^{(m-p)}}^T \otimes \bm{b}_{l}^T \right) \left(\bm{I}_K \otimes \bm{D}_p \right) \bm{\theta}
+	\frac{\partial^o f \cdot w(x, l)}{\partial x^o} &= {\bm{a}_x^{(q-o)}}^T \bm{D}^{(o)} \bm{\Theta} \bm{b}_{l}^{(r)}\\
+	&= \left(\bm{a}_{x_{t-l}}^{(q)} \otimes \bm{b}_{l}^{(r)} \right)^T \left(\bm{I}_K \otimes \bm{D}^{(o)} \right) \bm{\theta}
 \end{aligned}
 \end{equation}
+where $\bm{I}_K$ is the identity matrix of dimension $k$. The last line is obtained by invoking the mixed-product property of Kronecker products. The full derivation is shown in the supplement.
 
-\begin{itemize}
-	\item $\bm{a}_{x}^{(m-p)}$ is the same B-spline basis as $\bm{a}_{x}$ but of order $m-p$ instead of $m$
-	\item $\bm{D}_p$ is the difference matrix of order $p$, that is that differences the columns of $\bm{\Theta}$ $p$ times
-\end{itemize}
-
-The constraint matrix
-\begin{itemize}
-	\item We have by definition that $\bm{a}_{x}^{(m-p)}$ and $\bm{b}_{l}$ only contain non-negative values
-	\item To obtain the condition in Equation (\ref{eq:deriv}) it is sufficient that $\left(\bm{I}_K \otimes \bm{D}_p \right) \bm{\theta} \geq 0 \; (\leq 0) $
-	\item This is a set of linear constraints $\bm{C}_{dx}\bm{\theta}$ with $\bm{C}_{dx} = \bm{I}_K \otimes \bm{D}_p$
-	\item By the same reasoning, shape constraints on the lag dimension can be applied with $\bm{C}_{dl} = \bm{D}_p^T \otimes \bm{I}_J$
-\end{itemize}
+By construction, B-spline basis functions are non-negative for all $x$ \citep[p. 91]{deBoor1978PracticalGuideSplines}.Therefore, a sufficient condition to obtain the constraint (\ref{eq:partialDeriv}) is $\left(\bm{I}_K \otimes \bm{D}^{(o)} \right) \bm{\theta} \ge 0 \; \le 0$. This is a set of linear constraints on the coefficient vector $\bm{\theta}$ which can be enforced by the CIRLS framework defined in Equation (\ref{eq:CIRLS}), with the constraint matrix:
+\begin{equation} \label{eq:shapeCmat}
+	\bm{C}_{shp} = \bm{I}_K \otimes \bm{D}^{(o)}
+\end{equation}
+as well as bound vectors $\bm{b_l} = 0 \; (\bm{b_l} = -\infty)$ and $\bm{b_u} = \infty \; (\bm{b_l} = 0)$ depending on the sign of the constraint. As mentioned in section \ref{sec:cirls}, when $\bm{z}_t$ from Equation (\ref{eq:CIRLS}) contains additional variables than the cross-basis vector $\bm{w}_t$, $\bm{C}_{shp}$ can be augmented with other constraints, and padded with zeros for variables that are not constrained.
 
 \subsection{Boundary constraints}
 
-Definition of boundary constraints
-\begin{itemize}
-	\item Forces the boundaries of $f(x,l)$ at predefined values, i.e. $f(x,L) = l^*$, $f(x_{min},l) = x^*$ or $f(x_{max},l) = x^*$
-	\item Typical example is $f(x,L) = 0$ for a lag-response function that vanishes \citep{SylvestreAbrahamowicz2009FlexibleModelingCumulative} 
-\end{itemize}
+Boundary constraints seek to ensure desirable behaviour of the estimated surface at either boundary of the domain $\left[x_-, x_+ \right]$ (or $\left[l_0, L \right]$ for lags). Typical applications include ensuring that the exposure-response or lag-response function vanishes to zero at its boundary, or that the second derivative vanishes to zero to avoid boundary instability, the latter being called natural splines \citep{Armstrong2006ModelsRelationshipAmbient}. 
 
-Easily done with B-splines of order $m$
-\begin{itemize}
-	\item At any point, there are exactly $m-1$ bases $b_k(l)$ that are non-null
-	\item B-splines sum to unity at any point, i.e. $\sum_k b_k(l) = 1$
-	\item A sufficient condition for $f(x,L) = 0$ is $\theta_{j(K-m+1)} = \ldots = \theta_{jK} = 0$ that is we have the linear constraints $\bm{C}_{bl}\bm{\theta} = \bm{0}$
-	\item Where $\bm{C}_{bl} = \bm{E}_m^T \otimes \bm{I}_J$
-	\item With $\bm{E}_m = \left(\bm{I}_{m-1} \bm{0} \right)$ and $\bm{I}_{m-1}$ is the identity matrix of size $m-1$
-\end{itemize}
+Suppose we want to impose a boundary constraint on the right of the exposure-response function, \textit{i.e.} at $x_+$, this can generally be defined as:
+\begin{equation} \label{eq:boundCons}
+	\frac{\partial^o f \cdot w(x_+, l)}{\partial x^o} = {\bm{a}_{x_+}^{(q-o)}}^T \bm{D}^{(o)} \bm{\Theta} \bm{b}_{l}^{(r)} = b
+\end{equation}
+where $o=0$ enforces $f \cdot w(x_+, l) = b$ while natural splines correspond to $o=2$ and $b=0$. 
 
-More generally
-\begin{itemize}
-	\item The constraint can generalised to $\bm{C}_{bl}\bm{\theta} = \bm{l^*}$ to obtain $f(x,L) = l^*$
-	\item Similarly, boundary constraints can be enforced on the variable $x$ dimension with the constraint $\bm{C}_{bx} = \bm{I}_K \otimes \bm{E}_m^T$ where $m$ is the order of the B-spline bases $\bm{a}_{x_{t-l}}$
-\end{itemize}
+First, notice that at the specific point $x_+$, only $q-o-1$ spline bases in $\bm{a}_{x_+}^{(q-o)}$ are non-null. Therefore, their associated coefficients don't contribute to the value of $f \cdot w(x_+, l)$. This means we can insert a matrix $\bm{E}_{q-o}^+ = \left[\bm{0} \; \bm{I}_{J-(q-o-1)}\right]$ that selects the $q-o-1$ last rows of $\bm{D}^{(o)} \bm{\Theta}$. Second, by construction B-spline bases sum to unity at any point $x$, which means that a sufficient condition for a B-spline smooth to be equal to $b$ at any point is that its coefficient sum to $b$, that is for any $k$ we impose $\theta_{J-(q-o-1);k} = \ldots = \theta_{Jk} = b$. Therefore, still with the mixed-product property, we can impose boundary constraints with the matrix:
+\begin{equation} \label{eq:boundCmat}
+	\bm{C}_b = \bm{I}_K \otimes \bm{E}_{q-o}^+ \bm{D}^{(o)} 
+\end{equation}
+with $\bm{b}_l = \bm{b}_u = b$, which corresponds to $K(q-o-1)$ equality constraints. Notice that for simple bound constraints on $f \cdot w(x, l)$ directly, $\bm{D}^{(o)}$ reduces to an identity matrix and $\bm{C}_b = \bm{I}_K \otimes \bm{E}_{q-o}^+$. Finally, for a left constraint at $x_-$, we simply need to replace $\bm{E}_{q-o}^+$ by $\bm{E}_{q-o}^- = \left[\bm{I}_{J-(q-o-1)} \; \bm{0}\right]$. By the same principle, it is possible to impose a specific value at a given point $x_0$ or to extend the boundary constraint to the interior of the domain $\left[x_-, x_+ \right]$ by modifying the matrix $\bm{E}$.
 
-\subsection{More general constraints}
+\subsection{Other constraints and bases}
 
 General constraints
 \begin{itemize}
