@@ -20,7 +20,7 @@ pkgs <- c(
   "tidyverse", "doFuture", "iterators", "arrow", "stringi",
   
   # Plotting
-  "RColorBrewer", "patchwork", "viridis", "scico", "kableExtra"
+  "RColorBrewer", "patchwork", "viridis", "scico", "kableExtra", "ggnewscale"
 )
 
 # Load (and install if not already done)

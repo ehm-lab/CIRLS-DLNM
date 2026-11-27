@@ -29,9 +29,9 @@ unlink(respath, recursive = TRUE)
 dir.create(respath, recursive = T)
 
 # Save scenarios
-write.csv(dgmscen, sprintf("%s/dgm_scenarios.csv", respath), 
+write.csv(dgmscen, "simul2_Temperature/dgm_scenarios.csv", 
   quote = F, row.names = F)
-write.csv(modscen, sprintf("%s/models.csv", respath), 
+write.csv(modscen, "simul2_Temperature/models.csv",
   quote = F, row.names = F)
 
 # Plan parallelisation
@@ -91,7 +91,8 @@ simures <- foreach(sc = iter(dgmscen, by = "row"), .errorhandling = "pass",
       # The tryCatch is a temporary fix for some issues with simulCoef
       simcoefs <- tryCatch(simulCoef(cm, nsim = 10000),
         warning = function(w) NULL)
-      if (is.null(simcoefs)) return(data.frame(fit = NA, low = NA, hi = NA))
+      # if (is.null(simcoefs)) return(data.frame(fit = NA, low = NA, hi = NA))
+      if (is.null(simcoefs)) return(NULL)
       
       # Extract variance-covariance matrix
       v <- var(simcoefs)
@@ -117,6 +118,9 @@ simures <- foreach(sc = iter(dgmscen, by = "row"), .errorhandling = "pass",
       dfres
     })
     
+    # Remove those that failed
+    cmres <- cmres[!sapply(cmres, is.null)]
+    
     #----- Extract simulated results
     
     # Transpose list and create matrices
@@ -130,37 +134,109 @@ simures <- foreach(sc = iter(dgmscen, by = "row"), .errorhandling = "pass",
     # Coverage
     inc <- cmres$low <= truevec & cmres$hi >= truevec
     
+    # Number of simulations that went through
+    nok <- ncol(cmres$fit)
+    
     #----- Compute detailed performance measures
     
     # Initialise result data.frame
-    detperf <- expand.grid(at = seqvar, lag = c(seqlag, "overall")) |>
+    detperf <- expand.grid(
+        at = as.character(seqvar), lag = c(seqlag, "overall")) |>
       mutate(  
       # Add true
       true = truevec,
         
       # Bias
       bias = rowMeans(matdiff, na.rm = T),
-      bias_se = apply(cmres$fit, 1, function(x) sqrt(var(x, na.rm = T)/nsim)),
+      bias_se = apply(cmres$fit, 1, function(x) sqrt(var(x, na.rm = T)/nok)),
         
       # Standard error
       empse = apply(cmres$fit, 1, sd, na.rm = T),
-      empse_se = apply(cmres$fit, 1, sd, na.rm = T) / sqrt(2 * (nsim - 1)),
+      empse_se = apply(cmres$fit, 1, sd, na.rm = T) / sqrt(2 * (nok - 1)),
         
       # MSE
       mse = rowMeans(matdiff^2, na.rm = T),
-      mse_se = apply(matdiff^2, 1, sd, na.rm = T) / sqrt(nsim),
+      mse_se = apply(matdiff^2, 1, sd, na.rm = T) / sqrt(nok),
         
       # Normal coverage
       cov = rowMeans(inc, na.rm = T),
       cov_se = sqrt(rowMeans(inc, na.rm = T) * 
-          (1 - rowMeans(inc, na.rm = T)) / nsim)
+          (1 - rowMeans(inc, na.rm = T)) / nok)
     )
     
     # Add a few fitted curves
     colnames(cmres$fit) <- sprintf("fit%i", 1:ncol(cmres$fit))
     detperf <- cbind(detperf, cmres$fit[,seq_len(nsamp)])
     
+    #----- Aggregated results
+    
+    # Aggregate for overall and full surface
+    aggperf <- tapply(seq_len(NROW(detperf)), detperf$lag == "overall", \(ind){
+      data.frame(
+        
+      # Compute (absolute) bias for the whole LRF
+      bias = mean(abs(rowMeans(matdiff[ind,])), na.rm = T),
+      bias_se = sd(abs(rowMeans(matdiff[ind,])), na.rm = T) / sqrt(length(ind)),
+        
+      # Standard error
+      empse = sd(cmres$fit[ind,], na.rm = T),
+      empse_se = sd(cmres$fit[ind,], na.rm = T) / 
+          sqrt(2 * (nok - 1) * length(ind)),
+        
+      # MSE
+      mse = mean(matdiff[ind,]^2, na.rm = T),
+      mse_se = sd(matdiff[ind,]^2, na.rm = T) / sqrt(nok * (length(ind))),
+        
+      # Normal coverage
+      cov = mean(inc[ind,], na.rm = T),
+      cov_se = sqrt(mean(inc[ind,], na.rm = T) * 
+          (1 - mean(inc[ind,], na.rm = T)) / (nok * length(ind)))
+      )
+    }, simplify = F)
+    
+    # Name and bind
+    names(aggperf) <- c("surf", "overall")
+    aggperf <- do.call(rbind, aggperf) |> 
+      rownames_to_column("at")
+    
+    #----- Centering (because why not)
+    
+    # Overall index
+    ind <- detperf$lag == "overall"
+    
+    # Extract centering
+    cenres <- apply(cmres$fit[ind,], 2, which.min) |> 
+      lapply(\(x) ifelse(length(x) == 0, NA, x)) |> unlist()
+    
+    # Compute difference with true centering
+    cendiff <- cenres - cen
+    
+    # Compute performance measures
+    cenperf <- data.frame(at = "cen", lag = "cen", 
+      
+      # Add true
+      true = cen,
+        
+      # Bias
+      bias = mean(cendiff, na.rm = T),
+      bias_se = sqrt(var(cendiff, na.rm = T) / nok),
+        
+      # Standard error
+      empse = sd(cenres, na.rm = T),
+      empse_se = sd(cenres, na.rm = T) / sqrt(2 * (nok - 1)),
+        
+      # MSE
+      mse = mean(cendiff^2, na.rm = T),
+      mse_se = sd(cendiff^2, na.rm = T) / sqrt(nok)
+    )
+    
+    # Add a few centering
+    cenperf <- cbind(cenperf, t(cenres[seq_len(nsamp)]))
+    
     #----- Export the results
+    
+    # Put all together
+    allperf <- bind_rows(detperf, aggperf, cenperf)
     
     # Trace
     cat("Completed dgm", sc$sc, "model", mod$sc, 
@@ -168,7 +244,7 @@ simures <- foreach(sc = iter(dgmscen, by = "row"), .errorhandling = "pass",
       file = "simul2_Temperature/trace.txt", append = T)
     
     # Export detailed results
-    write_csv_arrow(detperf, sprintf("%s/detailed_dgm%i_mod%i.csv", respath, 
+    write_csv_arrow(allperf, sprintf("%s/dgm%i_mod%i.csv", respath, 
       sc$sc, mod$sc))
     
     # Report

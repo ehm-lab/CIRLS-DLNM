@@ -1,12 +1,26 @@
 
-\begin{tabular}[t]{l>{}r>{}r>{}r}
+\begin{tabular}[t]{l>{}r>{}r>{}r>{}r}
 \toprule
-Age-group & Classic & Convex classic & Convex high df\\
+Constraint & Absolute bias & Standard Error & RMSE & Coverage\\
 \midrule
-00-44 & 3262.8 & \textbf{3259.3} & 3281.1\\
-45-64 & 9397.4 & \textbf{9395.7} & 9405.9\\
-65-74 & 11723.0 & \textbf{11719.6} & 11728.6\\
-75-84 & 15393.4 & \textbf{15389.9} & 15414.0\\
-85+ & 17379.5 & \textbf{17378.7} & 17395.8\\
+\addlinespace[0.3em]
+\multicolumn{5}{l}{\textbf{Specification: Classic}}\\
+\hspace{1em}Unconstrained & 0.0136 & 0.2409 & 0.2210 & \textbf{0.9507}\\
+\cmidrule{1-5}
+\hspace{1em}Surface:increase & 0.1241 & \textbf{0.0332} & 0.1663 & 0.3963\\
+\cmidrule{1-5}
+\hspace{1em}Surface:convex & 0.0418 & 0.1737 & 0.1184 & 0.8935\\
+\cmidrule{1-5}
+\hspace{1em}Overall:convex & \textbf{0.0116} & 0.1563 & \textbf{0.1072} & 0.9487\\
+\cmidrule{1-5}
+\addlinespace[0.3em]
+\multicolumn{5}{l}{\textbf{Specification: 10 df}}\\
+\hspace{1em}Unconstrained & 0.0148 & 0.2746 & 0.2576 & \textbf{0.9504}\\
+\cmidrule{1-5}
+\hspace{1em}Surface:increase & 0.1250 & \textbf{0.0301} & 0.1666 & 0.3901\\
+\cmidrule{1-5}
+\hspace{1em}Surface:convex & 0.0390 & 0.1684 & 0.1113 & 0.8617\\
+\cmidrule{1-5}
+\hspace{1em}Overall:convex & \textbf{0.0123} & 0.1531 & \textbf{0.1040} & 0.9246\\
 \bottomrule
 \end{tabular}

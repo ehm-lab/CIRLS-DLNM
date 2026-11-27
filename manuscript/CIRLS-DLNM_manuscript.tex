@@ -58,417 +58,299 @@ The flexibility of DLNMs comes at the cost of a complex parametrisation. Indeed,
 
 The number of parameters needed to estimate full exposure-lag-response surfaces by DLNM becomes prohibitively high when studying smaller population with low number of cases \citep{ArmstrongEtAl2020SampleSizeIssues}. In such cases, estimates become highly unstable, often resulting in unrealistic surface estimates. This affects all summaries derived from DLNMs including overall cumulative associations \citep{GasparriniArmstrong2013ReducingMetaanalysingEstimates}, MMTs and attributable numbers \citep{GasparriniLeone2014AttributableRiskDistributed}. The simulation study in appendix provides examples of unrealistic associations obtained with small datasets. This has led to the development of more stable estimators like the penalised \citep{GasparriniEtAl2017PenalizedFrameworkDistributed} or spatially structured DLNM \citep{Quijal-ZamoranoEtAl2024SpatialBayesianDistributed}. More stability can also be achieved through the study design for instance through two-stage analyses \citep{MasselotGasparrini2025ModellingExtensionsMultilocation} or case time series \citep{Gasparrini2021CaseTimeSeries}. However, the stability of such strategies comes from the pooling of several populations, which still requires large databases. Crucially, none of these strategies actually prevent unrealistic estimates to occur.
 
-There are many situations in which one can reasonably assume specific shapes in lag- or exposure-response functions. For instance, the effect of air pollutants on health will be expected to increase with concentration \citep{PappinEtAl2019ExaminingShapeAssociation} and to vanish towards zero with lags \citep{SylvestreAbrahamowicz2009FlexibleModelingCumulative}. Similarly, it is natural to assume heat and cold to both increase mortality, resulting in a convex temperature exposure-response association. Applying well-chosen constraints on the shape of lag- or exposure-response functions regularises the estimate, allows avoiding unrealistic estimates while still retaining flexibility in the estimate. For instance, a convex-constrained function can range from being linear to J- or U-shaped, all common shapes found in temperature-mortality studies \citep{GasparriniEtAl2015MortalityRiskAttributable}. 
+There are many situations in which one can reasonably assume specific shapes in lag- or exposure-response functions (ERF). For instance, the effect of air pollutants on health will be expected to increase with concentration \citep{PappinEtAl2019ExaminingShapeAssociation} and to vanish towards zero with lags \citep{SylvestreAbrahamowicz2009FlexibleModelingCumulative}. Similarly, it is natural to assume heat and cold to both increase mortality, resulting in a convex temperature ERF. Applying well-chosen constraints on the shape of lag- or exposure-response functions regularises the estimate, allows avoiding unrealistic estimates while still retaining flexibility in the estimate. For instance, a convex-constrained function can range from being linear to J- or U-shaped, all common shapes found in temperature-mortality studies \citep{GasparriniEtAl2015MortalityRiskAttributable}. 
 
-There is a rich literature on imposing shape and other constraints on nonlinear regression estimates. Early examples include isotonic and convex regressions that are nonparametric scatterplot smoothing estimates \citep{BarlowBrunk1972IsotonicRegressionProblem, MeyerWoodroofe2000DegreesFreedomShaperestricted}. Since then, spline bases have been increasingly used for shape-constrained regression, either through B-splines \citep{PyaWood2015ShapeConstrainedAdditive} and P-splines \citep{HofnerEtAl2016UnifiedFrameworkConstrained}, or spline bases specifically designed for shape-constrained regression \citep{Ramsay1988MonotoneRegressionSplines, Meyer2008InferenceUsingShaperestricted}. Practically, such constraints can be applied with the constrained iteratively reweighted least squares (CIRLS) framework \citep[\colorbox{yellow}{CIRLS-Shape and update CIRLS-GLM}]{MasselotEtAl2026ConstrainedIterativelyReweighted}. However, no method currently exists to account for lags in shape-constrained regression, whether it is constraining the exposure-response function when lags are involved or constraining the lag-response function.
+There is a rich literature on imposing shape and other constraints on nonlinear regression estimates. Early examples include isotonic and convex regressions that are nonparametric scatterplot smoothing estimates \citep{BarlowBrunk1972IsotonicRegressionProblem, MeyerWoodroofe2000DegreesFreedomShaperestricted}. Since then, spline bases have been increasingly used for shape-constrained regression, either through B-splines \citep{PyaWood2015ShapeConstrainedAdditive} and P-splines \citep{HofnerEtAl2016UnifiedFrameworkConstrained}, or spline bases specifically designed for shape-constrained regression \citep{Ramsay1988MonotoneRegressionSplines, Meyer2008InferenceUsingShaperestricted}. Practically, such constraints can be applied with the constrained iteratively reweighted least squares (CIRLS) framework \citep{MasselotEtAl2026ConstrainedIterativelyReweighted}. However, no method currently exists to account for lags in shape-constrained regression, whether it is constraining the ERF when lags are involved or constraining the lag-response function (LRF).
 
-In this contribution, we propose a general method for applying constraints to either the exposure-response or lag-response dimensions of DLNMs. We focus on two types of constraints allowing a wide variety of assumptions on exposure-lag-response surfaces: i) shape-constraints that cover monotonic and convex or concave curves among other, and ii) bound-constraints that impose specific behaviours at the boundaries of the observed exposure or lag domains. This extends the CIRLS framework \citep[\colorbox{yellow}{update}]{MasselotEtAl2026ConstrainedIterativelyReweighted} allowing easy and straightforward application of constrained DLNM within a unified framework. It benefit for existing statistical infrastructure for inference and model selection among others.
+In this contribution, we propose a general method for applying constraints to either the exposure-response or lag-response dimensions of DLNMs. We focus on two types of constraints allowing a wide variety of assumptions on exposure-lag-response surfaces: i) shape constraints that cover monotonic and convex or concave curves among other, and ii) boundary constraints that impose specific behaviours at the boundaries of the observed exposure or lag domains. This extends the CIRLS framework \citep[\colorbox{yellow}{update}]{MasselotEtAl2026ConstrainedIterativelyReweighted} allowing easy and straightforward application of constrained DLNM within a unified framework. 
 
-\textbf{Outline of the paper}
+\section{Model setup}
 
-\section{The DLNM framework} 
+\subsection{Distributed lag nonlinear models} \label{sec:dlnm}
 
-Our objective is to model the association between a response $y_t$ measured at regular times $t = 1,...,n$ and a lagged exposure vector $\bm{x}_t = \left[x_{t-l_0}, ..., x_{t-L}\right]$ where $\left[l_0, L\right]$ defines the lag range. It typically involves time series data design although other designs are possible \citep{Gasparrini2014ModelingExposureLag}. In DLNMs, the association is represented by the bivariate function:
+Our objective is to estimate the association between a response $y_t$ measured at regular times $t = 1,...,n$ and a lagged exposure vector $\bm{x}_t = \left[x_{t}, ..., x_{t-L}\right]$ where $L$ is the maximum lag. Without loss of generality, in the following we assume that all lags from 0 to $L$ are considered in order to lighten the notation, but this is not a strict requirement. These data typically represent time series, although it can be extended with additional indexing \citep{Gasparrini2014ModelingExposureLag}. In DLNMs, the association is represented by the bivariate function:
 \begin{equation} \label{eq:DLNM}
-	\mathbb{E}(y_t | \bm{x}_t) = \sum_{l=l_0}^L f \cdot w(x_{t-l}, l)
+	\mathbb{E}(y_t | \bm{x}_t) = \sum_{l=0}^L f \cdot w(x_{t-l}, l)
 \end{equation}
-
-The bivariate association $f \cdot w(x_{t-l}, l)$ is composed of two marginal functions, the exposure-response function $f(x)$ ($x \in \left[x_-, x_+ \right]$) and lag-response function $w(l)$ ($l \in \left\{l_0, ..., L \right\}$), which are parametrised through basis functions \citep{GasparriniEtAl2010DistributedLagNonlinear}. For ease of exposition, we will assume the basis functions are B-splines of order $q$ and $r$, denoted $a_j^{(q)}(x)$ and $b_k^{(r)}(l)$ for exposure-response and lag-response functions, respectively. However, the DLNM framework integrates many more possible bases, while the constraints can also be applied on other types of bases(\colorbox{yellow}{cite CIRLS-Shape}). Using the basis representation, the bivariate function of Equation (\ref{eq:DLNM}) is estimated through a tensor product as:
+which is composed of two marginal functions, the ERF $f(x)$ ($x \in \left[x_-, x_+ \right]$) and LRF $w(l)$ ($l \in \left\{0, ..., L \right\}$). Both marginal functions are parametrised through basis expansion \citep{GasparriniEtAl2010DistributedLagNonlinear}, with the set $a_j(x)$ ($j=1,...,v_x$) for $f(x)$ and the set $b_k(x)$ ($k=1,...,v_l$) for $w(l)$. The bivariate function of Equation (\ref{eq:DLNM}) combines the two set of basis function by tensor product as:
 \begin{equation} \label{eq:tensor}
 	\begin{aligned}
-		f \cdot w(x_{t-l}, l) &= \sum_{j=1}^J \sum_{k=1}^K \theta_{jk} a_j^{(q)}(x_{t-l}) b_k^{(r)}(l) \\
-		&= {\bm{a}_{x_{t-l}}^{(q)}}^T \bm{\Theta} \bm{b}_{l}^{(r)} \\
-		&= \left(\bm{a}_{x_{t-l}}^{(q)} \otimes \bm{b}_{l}^{(r)} \right)^T \bm{\theta} 
+		f \cdot w(x_{t-l}, l) &= \sum_{j=1}^J \sum_{k=1}^K \theta_{jk} a_j(x_{t-l}) b_k(l) \\
+		&= \bm{a}_{x_{t-l}}^T \bm{\Theta} \bm{b}_{l} \\
+		&= \left(\bm{a}_{x_{t-l}} \otimes \bm{b}_{l} \right)^T \bm{\theta} 
 	\end{aligned}	
 \end{equation}
-where the vectors $\bm{a}_{x_{t-l}}^{(q)}$ and $\bm{b}_{l}^{(r)}$ contain the $J$ and $K$ basis functions  $a_j^{(q)}(x_{t-l})$ and $b_k^{(r)}(l)$, respectively. The $J \times K$ matrix $\bm{\Theta}$ contains the coefficient $\theta_{jk}$ at row $j$ and column $k$, and $\bm{\theta} = \text{vec}(\bm{\Theta})$ is a vector formed by stacking the columns of $\bm{\Theta}$. The operator $\otimes$ represents the Kronecker product.
+where the vectors $\bm{a}_{x_{t-l}}$ and $\bm{b}_{l}$ contain the $v_x$ and $v_l$ basis functions  $a_j(x_{t-l})$ and $b_k(l)$, respectively. The $v_x \times v_l$ matrix $\bm{\Theta}$ contains the coefficient $\theta_{jk}$ at row $j$ and column $k$, and $\bm{\theta} = \text{vec}(\bm{\Theta})$ is a vector formed by stacking the columns of $\bm{\Theta}$. The operator $\otimes$ represents the Kronecker product.
 
-Plugging equation (\ref{eq:tensor}) in the regression (\ref{eq:DLNM}), we obtain
+Since the outcome $y_t$ depends on all lagged exposures, the DLNM is fitted by evaluating and summing the tensor product of Equation (\ref{eq:tensor}) at all lags $0, ..., L$. Therefore, we create the \textit{cross-basis} vector:
 \begin{equation} \label{eq:crossbasis}
 	\begin{aligned}
-		\mathbb{E}(y_t) &= \sum_{l=l_0}^L \left(\bm{a}_{x_{t-l}}^{(q)} \otimes \bm{b}_{l}^{(r)} \right)^T \bm{\theta}  \\
+		\mathbb{E}(y_t) &= \sum_{l=0}^L \left(\bm{a}_{x_{t-l}}^{(q)} \otimes \bm{b}_{l}^{(r)} \right)^T \bm{\theta}  \\
+		&= \bm{1}_{L+1} \left(\bm{A}_t \bullet \bm{B} \right) \bm{\theta} \\
 		&= \bm{w}_t^T \bm{\theta}
 	\end{aligned}
 \end{equation}
-The vector $\bm{w}_t$ is often called the cross-basis vector, and contains the $JK$ variables defined by the tensor product in Equation (\ref{eq:tensor}), summed over lags $l \in \left\{l_0, ..., L \right\}$. In practice, each lagged observation is expanded to obtain a full $n - (L-l_0) \times KL$ cross-basis matrix $\bm{W}$ which is then plugged into any regression model, typically a Poisson one in environmental epidemiology. Further details on the DLNM algebra are found elsewhere \citep{GasparriniEtAl2010DistributedLagNonlinear}. Note that we adopted here a slightly different approach to derive the cross-basis vector $\bm{w}_t$, allowing us to introduce constraints more easily below.
+where $\bm{A}_t$ is a $(L+1) \times v_x$ matrix that contains $a_j(x_{t-l})$ at row $l+1$ and column $j$, $\bm{B}$ is a $(L+1) \times v_l$ matrix containing $b_k(l)$ at row $l+1$ and column $k$, and $\bm{1}_{L+1}$ is a vector of ones. The operator $\bullet$ represents the row-wise Kronecker product, which means that $\left(\bm{A}_t \bullet \bm{B} \right)$ is a $(L+1) \times v$ matrix where $v = v_x \cdot v_l$ and $\bm{w}_t$ is a $v$-dimensional vector.
+The vector $\bm{w}_t$ is often called the cross-basis vector, and contains the $JK$ variables defined by the tensor product in Equation (\ref{eq:tensor}), summed over lags $l \in \left\{l_0, ..., L \right\}$. 
 
-\section{Constraining DLNMs} 
+In practice, $\bm{w}_t$ is the $t^{th}$ row of design matrix $\bm{W}$ which can be used within a generalised linear model (GLM), most often a Poisson regression. The full development is found in  \citet{GasparriniEtAl2010DistributedLagNonlinear} although with a different notation, the one used here allowing us to introduce the constraints more easily. 
 
 \subsection{The CIRLS framework} \label{sec:cirls}
 
-The CIRLS framework provides a method to estimate generalised linear models (GLM) subject to linear constraints, that is \citep{MasselotEtAl2026ConstrainedIterativelyReweighted}:
+To constrain DLNMs, the cross-basis vector $\bm{w}_t$ is used within the CIRLS framework. Generally, the CIRLS framework estimates GLMs subject to linear constraints \citep{MasselotEtAl2026ConstrainedIterativelyReweighted}, \textit{i.e.}:
 \begin{equation} \label{eq:CIRLS}
 	\begin{aligned}
 		g(\mathbb{E}(y_t)) &= \mathbf{z}_t^{T}\bm{\beta} \\
-		\text{subject to} \quad & \bm{b_l} \le \bm{C}\bm{\beta} \le \bm{b_u}
+		\text{subject to} \quad & \bm{c_l} \le \bm{C}\bm{\beta} \le \bm{c_u}
 	\end{aligned}
 \end{equation}
-where $y_t$ follows a distribution of the exponential family, $g()$ is a link function, $\mathbf{z}_t$ is a vector of predictors that contains the cross-basis $\bm{w}_t$ along with potential covariates, and $\bm{\beta}$ a vector of coefficients, including $\bm{\theta}$. The GLM is subject to $m$ linear constraints, encoded by the $m \times p$ matrix $\bm{C}$, as well as lower and upper bound vectors $\bm{b_l}$ and $\bm{b_u}$, respectively. 
+where $y_t$ follows a distribution of the exponential family, $g()$ is a link function, $\mathbf{z}_t$ is a $p$-dimensional vector of predictors, and $\bm{\beta}$ a $p$-dimensional vector of coefficients. In CIRLS, the coefficient vector $\bm{\beta}$ is subject to $m$ linear constraints, encoded by the $m \times p$ matrix $\bm{C}$, lower bound vector $\bm{c_l}$ and upper bound vector $\bm{c_u}$. Linear constraints encompass a wide range of possible restrictions as shown by \citet{MasselotEtAl2026ConstrainedIterativelyReweighted}.
 
-In the context of DLNMs, the predictor vector $\bm{z}_t$ includes both the cross-basis vector $\bm{w}_t$ and additional covariates $\bm{v}_t$. Therefore, we also partition the coefficient vector $\bm{\beta}^T = \left[\bm{\theta}^T \; \bm{\eta} \right]$ and the constraint matrix $\bm{C} = \left[\bm{C}_{\theta} \bm{0} \right]$. Note that the covariate can also be constrained in which case $\bm{C}$ becomes block-diagonal. Our objective in this paper is to define appropriate constraint matrices $\bm{C}_{\theta}$ for various constraints on the DLNM exposure-lag-response surface. 
+For constrained DLNMs, the predictor vector $\bm{z}_t$ includes both the cross-basis vector $\bm{w}_t$ and additional covariates $\bm{u}_t$. Therefore, we also partition the coefficient vector $\bm{\beta}^T = \left[\bm{\theta}^T \; \bm{\eta} \right]$ and the constraint matrix $\bm{C} = \left[\bm{C}_{\theta} \; \bm{0} \right]$. Note that the covariates can also be constrained in which case $\bm{C}$ becomes block-diagonal. In this framework, constrained DLNMs will be defined by appropriate constraint matrices $\bm{C}_{\theta}$. 
 
-\subsection{Shape constraints}
+Inference for constrained DLNMs is enabled by the CIRLS framework. Following standard theory for smooth models, we obtain the standard error of the DLNM surface at exposure $x$ and lag $l$ as:
+\begin{equation} \label{eq:DLNMse}
+	s_{x,l} = \sqrt{\text{diag}\left(\left(\bm{a}_x \otimes \bm{b}_{l} \right)^T V(\hat{\bm{\theta}}) \left(\bm{a}_x \otimes \bm{b}_{l} \right)\right)}
+\end{equation}
+where $\bm{a}_x$ and $\bm{b}_{l}$ are defined in Equation (\ref{eq:tensor}) and $V(\hat{\bm{\theta}})$ is the (co)variance matrix of the estimated coefficient vector. The standard error can then be used to obtain confidence intervals around the DLNM surface \citep{GasparriniEtAl2010DistributedLagNonlinear}.
 
-In this section, we describe how to impose constraints on the shape of the exposure-response function $f(x)$. We identify three main types of shape constraints: i) sign constraints (positive or negative), ii) monotonicity constraints (increasing or decreasing), and iii) convexity or concavity constraints. Formally, they are all defined through the derivative of the exposure response function, that is $f(x)$ must respect $f^{(o)}(x) \geq 0 \; (\leq 0)$. The order $o$ of the derivative indicates the shape with $o=0$ for positive (negative), $o=1$ for monotone increasing (decreasing) and $o=2$ for convex (concave). 
+In the CIRLS framework, the (co)variance matrix $V(\hat{\bm{\theta}})$ accounts for the reduced degrees of freedom induced by the constraints, resulting in lower standard errors $s_{x,l}$ than for unconstrained DLNMs. Formally, it is obtained by simulating using a truncated multivariate normal distribution to obtain a distribution of coefficient vectors consistent with the constraints, and then computing the empirical (co)variance matrix from these simulations. Full details are provided by \citet{MasselotEtAl2026ConstrainedIterativelyReweighted}.
 
-Assuming the exposure-response function is expressed through B-splines, \textit{i.e.} $f(x) = {\bm{a}_x^{(q)}}^T \bm{\theta}_x$, the derivative has the form \citep[p.116]{deBoor1978PracticalGuideSplines}:
+\section{Constraint matrices for DLNMs} \label{sec:consMatrices}
+
+Within the CIRLS framework, constraining DLNMs is made by properly defining constraint matrices $\bm{C}_{\theta}$ and associated bound vectors $\bm{c}_l$ and $\bm{c}_u$. We show that a wide variety of constraints can be defined that way, either on the ERF $f(x)$ or LRF $w(l)$ margin, as well as for specific summaries of the DLNM surface. We focus on two families of constraints: i) shape, and ii) boundary constraints. 
+
+Throughout this section, we assume that the marginal basis functions $a_j(x)$ and $b_k(l)$ are both B-splines of order $q_x$ and $q_l$ respectively. By construction, B-splines basis functions possess two useful properties \citep[p. 89-91]{deBoor1978PracticalGuideSplines}: i) they are always non-negative , and ii) at any point $x$ they sum to unity. These properties simplify the definition of constraint matrices for most applications. However, B-spline bases are not strictly necessary and we provide examples of other bases in \colorbox{yellow}{Supplementary materials}.
+
+\subsection{Constraining the exposure-response function} \label{sec:consERF}
+
+We start by describing how to impose constraints on the ERF $f(x)$, which is the most immediate application of constrained DLNMs. Consistently with the CIRLS framework, we represent marginal constraints on $f(x)$ through linear constraints of the form $\bm{b}_l \le \bm{C}_x\bm{\theta}_x \le \bm{b}_u$ where $\bm{C}_x$ is a $m \times v_x$ constraint matrix. The properties of B-splines exposed above allow us to expand these marginal constraints to any lag $l$ as:
+\begin{equation} \label{eq:crossCons}
+	\bm{c_l} \otimes \bm{1}_{v_l} \le \left(\bm{C}_x \otimes \bm{I}_{v_l}\right) \bm{\theta} \le \bm{c_u} \otimes \bm{1}_{v_l}
+\end{equation}
+where $\bm{1}_{v_l}$ is a $v_l$-dimensional vector of ones and $\bm{I}_{v_l}$ is the identity matrix of dimension $v_l$. Now, $\bm{C}_{cross} = \left(\bm{C}_x \otimes \bm{I}_{v_l}\right)$ is a $(m \cdot v_l) \times v$ constraint matrix consistent with $\bm{\theta}$ as defined in Section \ref{sec:dlnm}, and the two bound vectors are of dimension $m \cdot v_l$.
+
+The cross-constraint expansion in Equation (\ref{eq:crossCons}) is consistent with the marginal constraints for any lag basis $\bm{b}_{l}^{(r)}$ that respects the properties of B-splines exposed above, which includes strata and piecewise linear functions (as B-splines of order 1 and 2). Note that the cross-constraints can also be used with basis functions that do not actually respect the conditions above, such as some factor coding or the so-called natural cubic splines, by reparametrisation of the constraint matrix as explained in \colorbox{yellow}{supplementary materials}.
+
+\subsection{Types of constraints} \label{sec:constraints}
+
+Here we derive the marginal constraint matrix $\bm{C}_x$ for shape and boundary constraints, and then expand it to more general constraints. 
+
+\subsubsection{Shape constraints}
+
+We identify three main types of shape constraints: i) sign (positive or negative), ii) monotonicity (increasing or decreasing), and iii) convexity or concavity. Formally, they are all defined through the derivative of the exposure response function, that is $f(x)$ must respect $f^{(r)}(x) \geq 0 \; (\leq 0)$. The order $r$ of the derivative indicates the shape with $r=0$ for positive (negative), $r=1$ for monotone increasing (decreasing) and $r=2$ for convex (concave). 
+
+Assuming the ERF is expressed through B-splines the derivative has the form \citep[p.116]{deBoor1978PracticalGuideSplines}:
 \begin{equation} \label{eq:splineDeriv}
-	f^{(o)}(x) = {\bm{a}_x^{(q-o)}}^T \bm{D}^{(o)} \bm{\theta}_x
+	f^{(r)}(x) = {\bm{a}_x^{(q_x-r)}}^T \bm{D}^{(r)} \bm{\theta}_x
 \end{equation}
-where $\bm{D}^{(o)}$ is the difference matrix of order $o$ \citep{ZhouWolfe2000DerivativeEstimationSpline}, shown in supplementary materials. Equation (\ref{eq:splineDeriv}) indicates that derivatives of B-splines can be expressed through B-spline bases of reduced order $q-o$ and differentiated coefficients. 
+where $\bm{a}_x^{(q_x-r)}$ corresponds to the B-spline bases used to represent $f(x)$ whose order is decreased by $r$, and $\bm{D}^{(r)}$ is the difference matrix of order $r$ \citep{ZhouWolfe2000DerivativeEstimationSpline}. The matrix $\bm{D}^{(r)}$ is shown in supplementary materials. 
 
-Extending to the exposure-lag-response surface, shape-constraints on the exposure-response dimension imply constraining the partial derivative:
-\begin{equation} \label{eq:partialDeriv}
-	\frac{\partial^o f \cdot w(x, l)}{\partial x^o} \geq 0 \; (\leq 0)
-\end{equation}
-With the tensor product representation from Equation (\ref{eq:tensor}), the differentiation is performed only on the exposure dimension. This means the partial derivative is written:
-\begin{equation} \label{eq:derivTensor}
-\begin{aligned}
-	\frac{\partial^o f \cdot w(x, l)}{\partial x^o} &= {\bm{a}_x^{(q-o)}}^T \bm{D}^{(o)} \bm{\Theta} \bm{b}_{l}^{(r)}\\
-	&= \left(\bm{a}_{x_{t-l}}^{(q)} \otimes \bm{b}_{l}^{(r)} \right)^T \left(\bm{I}_K \otimes \bm{D}^{(o)} \right) \bm{\theta}
-\end{aligned}
-\end{equation}
-where $\bm{I}_K$ is the identity matrix of dimension $k$. The last line is obtained by invoking the mixed-product property of Kronecker products. The full derivation is shown in the supplement.
-
-By construction, B-spline basis functions are non-negative for all $x$ \citep[p. 91]{deBoor1978PracticalGuideSplines}.Therefore, a sufficient condition to obtain the constraint (\ref{eq:partialDeriv}) is $\left(\bm{I}_K \otimes \bm{D}^{(o)} \right) \bm{\theta} \ge 0 \; \le 0$. This is a set of linear constraints on the coefficient vector $\bm{\theta}$ which can be enforced by the CIRLS framework defined in Equation (\ref{eq:CIRLS}), with the constraint matrix:
+As stated above, B-splines are non-negative by construction, which means that a sufficient condition for $f^{(r)}(x) \geq 0 \; (\leq 0)$ is $\bm{D}^{(r)} \bm{\theta}_x \geq 0 \; (\leq 0)$. Therefore, for shape constraints, the marginal and cross-constraint matrices are
 \begin{equation} \label{eq:shapeCmat}
-	\bm{C}_{shp} = \bm{I}_K \otimes \bm{D}^{(o)}
-\end{equation}
-as well as bound vectors $\bm{b_l} = 0 \; (\bm{b_l} = -\infty)$ and $\bm{b_u} = \infty \; (\bm{b_l} = 0)$ depending on the sign of the constraint. As mentioned in section \ref{sec:cirls}, when $\bm{z}_t$ from Equation (\ref{eq:CIRLS}) contains additional variables than the cross-basis vector $\bm{w}_t$, $\bm{C}_{shp}$ can be augmented with other constraints, and padded with zeros for variables that are not constrained.
-
-\subsection{Boundary constraints}
-
-Boundary constraints seek to ensure desirable behaviour of the estimated surface at either boundary of the domain $\left[x_-, x_+ \right]$ (or $\left[l_0, L \right]$ for lags). Typical applications include ensuring that the exposure-response or lag-response function vanishes to zero at its boundary, or that the second derivative vanishes to zero to avoid boundary instability, the latter being called natural splines \citep{Armstrong2006ModelsRelationshipAmbient}. 
-
-Suppose we want to impose a boundary constraint on the right of the exposure-response function, \textit{i.e.} at $x_+$, this can generally be defined as:
-\begin{equation} \label{eq:boundCons}
-	\frac{\partial^o f \cdot w(x_+, l)}{\partial x^o} = {\bm{a}_{x_+}^{(q-o)}}^T \bm{D}^{(o)} \bm{\Theta} \bm{b}_{l}^{(r)} = b
-\end{equation}
-where $o=0$ enforces $f \cdot w(x_+, l) = b$ while natural splines correspond to $o=2$ and $b=0$. 
-
-First, notice that at the specific point $x_+$, only $q-o-1$ spline bases in $\bm{a}_{x_+}^{(q-o)}$ are non-null. Therefore, their associated coefficients don't contribute to the value of $f \cdot w(x_+, l)$. This means we can insert a matrix $\bm{E}_{q-o}^+ = \left[\bm{0} \; \bm{I}_{J-(q-o-1)}\right]$ that selects the $q-o-1$ last rows of $\bm{D}^{(o)} \bm{\Theta}$. Second, by construction B-spline bases sum to unity at any point $x$, which means that a sufficient condition for a B-spline smooth to be equal to $b$ at any point is that its coefficient sum to $b$, that is for any $k$ we impose $\theta_{J-(q-o-1);k} = \ldots = \theta_{Jk} = b$. Therefore, still with the mixed-product property, we can impose boundary constraints with the matrix:
-\begin{equation} \label{eq:boundCmat}
-	\bm{C}_b = \bm{I}_K \otimes \bm{E}_{q-o}^+ \bm{D}^{(o)} 
-\end{equation}
-with $\bm{b}_l = \bm{b}_u = b$, which corresponds to $K(q-o-1)$ equality constraints. Notice that for simple bound constraints on $f \cdot w(x, l)$ directly, $\bm{D}^{(o)}$ reduces to an identity matrix and $\bm{C}_b = \bm{I}_K \otimes \bm{E}_{q-o}^+$. Finally, for a left constraint at $x_-$, we simply need to replace $\bm{E}_{q-o}^+$ by $\bm{E}_{q-o}^- = \left[\bm{I}_{J-(q-o-1)} \; \bm{0}\right]$. By the same principle, it is possible to impose a specific value at a given point $x_0$ or to extend the boundary constraint to the interior of the domain $\left[x_-, x_+ \right]$ by modifying the matrix $\bm{E}$.
-
-\subsection{Other constraints and bases}
-
-General constraints
-\begin{itemize}
-	\item Any constraint that can be applied to B-spline coefficients on one dimension can be expanded for DLNMs [CIRLS-Shape paper]
-	\item For a constraint of the form $\bm{C} \theta_x$ for a unidimensional spline
-	\item On the DLNM surface this has the form 
-	\begin{equation}
-	\begin{aligned} \label{eq:generalCons}
-		\left(\bm{I}_K \otimes \bm{C} \right) \bm{\theta} &\geq 0 \; (\leq0) \\
-		\left(\bm{C}^T \otimes \bm{I}_J \right) \bm{\theta} &\geq 0 \; (\leq0)
+	\begin{aligned}
+		\bm{C}_x &= \bm{D}^{(r)} \\
+		\bm{C}_{cross} &= \bm{D}^{(r)} \otimes \bm{I}_{v_l}
 	\end{aligned}
-	\end{equation}
-	for the variable and lag dimensions, respectively
-	\item This includes a wide range of possibilities such as integral constraints or more complex shape constraints
-\end{itemize}
+\end{equation}
+while $\bm{c_l} = \bm{0}_{v_x - r}$ and $\bm{c_u} = \bm{\infty}_{v_x - r}$, with dimensions that match the number of rows of $\bm{C}_{cross}$.
 
-Alternative bases
-\begin{itemize}
-	\item Shape and bound constraints can be applied on many bases through a linear constraint of the form $\bm{C} \theta_x \geq 0$
-	\item This includes strata as well as other types of splines such as natural splines, monotone splines or Bernstein polynomials
-	\item For more general bases, this can be done by linear approximation of the form $\bm{C} \bm{f}$ where $\bm{f}$ contains the bases evaluated over a fine grid \citep{Wood2026ShapeConstrainedAdditive}
-	\item This can be expanded for DLNM surfaces as detailed above
-\end{itemize}
+\subsubsection{Boundary constraints} \label{sec:boundary}
 
+Boundary constraints seek to ensure desirable behaviour of the estimated surface at either boundaries of the domain $\left[x_-, x_+ \right]$ (or $\left[0, L \right]$ for lags). The most immediate application of boundary constraints is for FLRs to vanish to 0 at $L$ but it can also be used to stabilise the fit at the boundaries of the domain. We will focus more specifically on the LRF below. 
 
-\subsection{Constraining reduced fits only}
+Generally, suppose one wants to impose that $f(x^*) = c$ for a given $x^* \in \left[x_-, x_+ \right]$. First, notice that at any specific point $x^*$, only $q_x-1$ B-spline bases are non-null \citep[p.96]{deBoor1978PracticalGuideSplines}, therefore only the associated $q_x-1$ coefficients need to be constrained. The indices of these bases are contained in the set $I_{x^*} = \left\{i_-,...,i_+\right\} \subset \left\{1,...,v_x\right\}$. Second, recall that B-spline bases sum to unity at any point $x^*$, which means that the equality constraints $\theta_{i} = c$ ($i \in I_{x^*}$) are sufficient to ensure $f(x^*) = c$. 
 
-Constraints of the general form written in Equation (\ref{eq:generalCons}) 
-\begin{itemize}
-	\item apply a constraint over the whole surface
-	\item for instance applied for any lag $l$ in the case of a constraint applied over the exposure $x$
-	\item In many cases, one may want to apply the constraint only on the overall cumulative association
-	\item Or over a specific range on the opposite dimension
-\end{itemize}
+Denote the selection matrix $\bm{E}_{x^*} = \left[\bm{0}_{(i_--1)} \; \bm{I}_{q_x - 1} \; \bm{0}_{(v_x-i_+)}\right]$ where the matrices $\bm{0}_k$ represent matrices filled with zeros, with the same number of rows as $\bm{I}_{q_x - 1}$ and $k$ columns. Then, we have the marginal and cross-constraint matrices:
+\begin{equation} \label{eq:boundCmat}
+	\begin{aligned}
+		\bm{C}_x &= \bm{E}_{x^*} \\
+		\bm{C}_{cross} &= \bm{E}_{x^*} \otimes \bm{I}_{v_l}
+	\end{aligned}
+\end{equation}
+with $\bm{c}_l = \bm{c}_u = \bm{c}_{q_x - 1}$, a $(q_x-1)$-dimensional vector containing the desired value $c$. Boundary constraints are easily obtained by setting $x^*=x_-$ or $x_+$ and adjusting the index set $I_{x}$ accordingly. For a left boundary constraint, we will have $I_{x_-} = \left\{1,...,q_x - 1\right\}$ and for a right boundary constraint $I_{x_+} = \left\{v_x - q_x + 1,...,v_x\right\}$. 
 
-Overall cumulative
-\begin{itemize}
-	\item Overall cumulative association is obtained by summing $f(x,l)$ along the lag dimension $l$ \citep{GasparriniArmstrong2013ReducingMetaanalysingEstimates}
-	\item Represented as $f_{ov}(x) = \bm{a}_x^T \bm{\theta}_{ov}$ where $\bm{a}_x^T$ is the vector of basis functions for the exposure dimension evaluated at $x$ 
-	\item $\bm{\theta}_{ov} = \left(\sum_l \bm{b}_l \otimes I_J \right) \bm{\theta}$ 
-	\item Constraining $f_{ov}$ is done by a constraint on the coefficients of the form 
-	\begin{equation} \label{eq:overallCons}
-		\bm{C}\bm{\theta}_{ov} = \bm{C} \left(\sum_l \bm{b}_l \otimes I_J \right) \bm{\theta} \geq 0
-	\end{equation}
-	\item which means one can use the constraint matrix
-	\begin{equation} \label{eq:overallCmat}
-		\bm{C}_{ov} = \bm{C} \left(\sum_l \bm{b}_l \otimes I_J \right)
-	\end{equation}
-\end{itemize}
+The constraint can be extended to being constant over a range of values (say $\left[x_-, x^*\right]$) by extending the index set $I_{x}$ to all bases that are not fully null on the desired range. Additionally, the equality constraint can be relaxed into an inequality one for less stringent constraints on the ERF. Finally, boundary constraints can easily be generalised to also cover the derivative of the ERF, for instance to stabilise the fit at the boundaries (as in natural cubic splines \citep{Armstrong2006ModelsRelationshipAmbient}). This extension is provided in \colorbox{yellow}{Supplementary materials}.
 
-Subranges
-\begin{itemize}
-	\item It is also possible to add constraints over subranges of the opposite dimension
-	\item For instance a convexity constraint for the exposure that is necessary only at lag 0
-	\item In that case, the constraints are simply reduced as 
-	\begin{equation}
-		\begin{aligned} \label{eq:subrange}
-			\left(\bm{M}_{K^*} \otimes \bm{C} \right) \bm{\theta} &\geq 0 \; (\leq 0) \\
-			\left(\bm{C}^T \otimes \bm{M}_{J^*} \right) \bm{\theta} &\geq 0 \; (\leq 0)
-		\end{aligned}
-	\end{equation}
-	\item where $\bm{M}_{K^*} = \left[\bm{0}_{K^* \times K} \bm{I}_{K^*} \right]$ with $K^*$ and $J^*$ representing the number of bases that are non-null in the range of lag and exposure over which the constraint is applied, respectively
-	\item This simply removes the rows in (\ref{eq:generalCons}) that correspond to bases outside the range of the constraint.
-\end{itemize}
+\subsubsection{Additional constraints}
 
-\subsection{Challenges with centering}
+The development above shows that shape and boundary constraints have neat and parsimonious linear representations that integrate well within the CIRLS framework. This parsimonious representation has computational advantages and makes inference easier \citep{MasselotEtAl2026ConstrainedIterativelyReweighted}. However, the cross-constraint representation can easily be extended to many types of constraints through linearisation of the ERF on a relevant grid. \citet{Wood2026ShapeConstrainedAdditive} provides example of more general constraints such as bounds on the integral of a smooth function. 
 
-Identification and centering
-\begin{itemize}
-	\item The cross-basis is specified with basis vectors $\bm{a}_{x}$ from which the intercept is excluded \citep{Gasparrini2014ModelingExposureLag}
-	\item They are also centred at a point $x_0$ by using a basis of the type $\bm{a}_{x} - \bm{a}_{x_0}$
-	\item This breaks one of the conditions that the basis functions are always non-negative when the lag-response function is constrained
-	\item Unless $x_0$ is equal to the boundary knots of $\bm{a}_{x}$ or the association on the exposure dimension is linear (i.e. a DLM)
-\end{itemize}
+The constraint matrices $\bm{C}_x$ developed above can also be used with minimal modification for other basis expansions of $f(x)$. The main conditions are that the basis functions are non-negative and sum to unity (for boundary constraints) which is true of bases such as strata, piecewise linear or Bernstein polynomials. As explained in \colorbox{yellow}{supplementary materials}, this can also be extended to some basis functions that do not strictly respect these conditions.
 
-Constraining lag dimension with centering
-\begin{itemize}
-	\item It is possible to specify constraints that account for the centering with constraint matrices of the form 
-	\begin{equation}
-		\bm{C}_{cen} = \left(\bm{a}_x - \bm{a}_{x_0}\right) \otimes \bm{D}^T 
-	\end{equation}
-	\item However, this only ensures the constraint is respected for a given $x$
-	\item To constrain the whole range of $x$, these constraints need to be replicated over a discrete grid of $x$. 
-	\item In addition, one needs to fix $x_0$ beforehand which limits the DLNM framework
-\end{itemize}
+\subsection{Constraining the lag-response function}
 
+In principle, the same rationale as in Section \ref{sec:consERF} can be applied to constrain the LRF. In that case, we have a constraint matrix of the form $\bm{C}_{cross} = \bm{I}_{v_x} \otimes \bm{C}_l$ with bound vectors $\bm{1}_{v_x} \otimes \bm{c}_l$ and $\bm{1}_{v_x} \otimes \bm{c}_u$, where $\bm{C}_l$, $\bm{c}_l$ and $\bm{c}_u$ can represent any marginal constraints proposed in Section \ref{sec:constraints}. This allows to impose these constraints on the LRF of a linear DLM in which case $\bm{C}_{cross} = \bm{C}_l$ and equivalently for the bound vectors.
 
-\section{Estimation and inference}
+When the ERF $f(x)$ is nonlinear, the DLNM cross-basis is always defined without an intercept variable on the ERF for identifiability purposes \citep{Gasparrini2014ModelingExposureLag}. In practice, this allows a post-hoc centering on a specified exposure value $x_0$. However, this breaks the necessary properties on the opposite basis functions (here $\bm(a)_x$) enunciated in Section \ref{sec:consERF}. As a result, the general cross-constraint matrix only ensures shape or boundary constraints are respected when the centering point is on the left boundary ($x_0 = x_-$) but not necessarily for other $x_0$. Therefore, the constraint matrix $C_l$ must depend on $x_0$ as shown in \colorbox{yellow}{Supplementary materials}.  
+ 
+\subsection{Constraining DLNM summaries}
 
-Practical implementation of the shape-constrained DLNM
+The cross-constraint of Equation (\ref{eq:crossCons}) applies across the whole DLNM surface. For instance, a convexity constraint on the ERF $f(x)$ would result in a convex function at every single lag $l$. Here, we develop constraints that apply only to specific summaries of the DLNM surface, namely \citep{GasparriniArmstrong2013ReducingMetaanalysingEstimates}: i) the overall cumulative ERF, ii) chunks of the DLNM surface and iii) sub-ranges of the exposure or LRF. \colorbox{yellow}{Supplementary materials} illustrate these different summaries and provide additional algebraic details.
 
-\subsection{Fitting}
+\subsubsection{Overall cumulative exposure-response function}
 
-Fitted by constrained regression
-\begin{itemize}
-	\item Fitting a shape-constrained DLNM reduces to a regression with linear constraints on the crossbasis coefficients
-	\item For exponential family distributions this is fitted with the CIRLS algorithm \citep{MasselotEtAl2026ConstrainedIterativelyReweighted}
-	\item Efficient and converges quickly (ref CIRLS paper)
-	\item Available in R
-\end{itemize}
+The overall cumulative ERF sums the exposure-lag-response surface across lags to obtain the total risk of an exposition $x$, that is $f_{tot}(x) = \sum_{l=l_0}^L f \cdot w(x, l)$. Within the cross-basis framework, it is obtained from a fitted DLNM using the basis functions $\bm{a}_x$ with the vectors of reduced coefficients $\bm{\theta}_{tot} = \left(\bm{1}_{L+1} \bm{B} \otimes \bm{I}_{v_x} \right) \bm{\theta}$ \citep{GasparriniArmstrong2013ReducingMetaanalysingEstimates}. The same reduction can be applied to the cross-constraint matrix, and the overall cumulative constraint matrix is:
+\begin{equation}
+	\bm{C}_{tot} = \bm{C}_x \left(\bm{1}_{L+1} \bm{B} \otimes \bm{I}_{v_x} \right)
+\end{equation}
+with $\bm{B}$ defined in Section \ref{sec:dlnm}. The constraint matrix $\bm{C}_{tot}$ is now of dimension $m \times v$, while the boundary vectors $\bm{c}_l$ and $\bm{c}_u$ remain unchanged. Its aim is to enforce the constraint on $f_{tot}(x)$, but allow violations of this constraint at specific lags $l$. This is useful for applications in which the LRF is expected to very different in various ranges of the exposure, such as for temperature.
 
-For other type of regression
-\begin{itemize}
-	\item General purpose constrained optimisation algorithm can be used
-	\item Not pursued here
-\end{itemize}
+\subsubsection{Chunks}
 
-\subsection{Inference}
+In some applications, it is also of interest to only constrain some parts of the exposure-lag-response surface. Example of applications include having different and incompatible constraints between the cold and heat part of a temperature ERF, or preventing undesirable shapes only at some specific lag ranges $\left[l_1;l_2\right]$. Therefore we seek to apply a constraint only on a rectangular subdomain of the exposure-lag-response surface, which we will thereafter refer to as a chunk. 
 
-Confidence intervals
-\begin{itemize}
-	\item Can be obtained through standard formula \citep{GasparriniEtAl2010DistributedLagNonlinear}
-	\item Necessitate the (co)variance matrix of the coefficients $\bm{\theta}$
-	\item The constraints reduce the (co)variance and the normal formulas cannot be used \citep{MasselotEtAl2026ConstrainedIterativelyReweighted}
-\end{itemize}
+The cross-basis representation of DLNMs with B-splines allows to easily reduce the constraints to chunks only. Let $I_{\left[l_1;l_2\right]}$ be the set of indices that corresponds to B-spline basis functions that are non-null over the range $\left[l_1;l_2\right]$. The matrix that selects these indices is $\bm{E}_{I_{\left[l_1;l_2\right]}}$ defined exactly as in Section \ref{sec:boundary}, and the cross-constraint becomes
+\begin{equation} \label{eq:chunkCons}
+	\bm{C}_{chunk} = \bm{C}_x \otimes \bm{E}_{I_{\left[l_1;l_2\right]}}
+\end{equation}
+which restricts the cross-constraint matrix to coefficients of basis functions that cover the chunk in question. Bound vectors are expanded similarly as in Equation (\ref{eq:crossCons}). Constraints on the LRF that are applied on an exposure chunk only are defined equivalently as $\bm{E}_{I_{\left[x_1;x_2\right]}} \otimes \bm{C}_l$ where $I_{\left[x_1;x_2\right]}$ has the same interpretation bu on B-splines covering the range $\left[x_1;x_2\right]$.
 
-Distribution of coefficients
-\begin{itemize}
-	\item The distribution of coefficients $\bm{\theta}$ can be simulated using a TMVN 
-	\item The simulated coefficients can be used to compute their empirical (co)variance matrix
-	\item From there the classical formula is used
-\end{itemize}
+\subsubsection{Sub-ranges}
 
-\subsection{Model evaluation}
-
-Model selection
-\begin{itemize}
-	\item Cross-basis specification or variable selection
-	\item Selection done by AIC, BIC or Cp type criteria
-\end{itemize}
-
-With constrained DLNM
-\begin{itemize}
-	\item Degrees of freedom are reduced when constraining
-	\item We replace the degrees of freedom terms in criteria by expected degrees of freedom \citep{MasselotEtAl2026ConstrainedIterativelyReweighted}
-\end{itemize}
+There are situations in which some shapes can reasonably be assumed only on sub-ranges of the ERF or LRF, for instance a non-decreasing association between temperature and an health outcome only above a specific threshold. Say we seek to add a constraint on $f(x)$ that needs to be respected only on the sub-range $\left[x_1;x_2\right]$. This is done by selecting the B-spline basis functions in $\bm{a}_x$ that are non-null over the range $\left[x_1;x_2\right]$ and then constructing the shape constraint matrix $\bm{C}_{[x_1;x_2]}$ for this reduced vector of basis functions. The matrix $\bm{C}_{[x_1;x_2]}$ is then padded with zeros to map back to the full basis function vector. Therefore, we have the cross-constraint matrix:
+\begin{equation}
+	\bm{C}_{sub} = \left[\bm{0}_{(i_--1)} \; \bm{C}_{[x_1;x_2]} \; \bm{0}_{(v_x-i_+)}\right] \otimes \bm{I}_{v_l}
+\end{equation} 
+where $i_-$ and $i_+$ are the smallest and largest indices for B-spline basis functions that are not null on $\left[x_1;x_2\right]$. The same operation is applied for constraint matrices on the LRF.
 
 \section{Simulations}
 
+In this section, we evaluate the properties of various constrained distributed lag linear and nonlinear models in estimating lag-response and ERF compared to a classical unconstrained model. 
 
 \subsection{General strategy}
 
-Data
-\begin{itemize}
-	\item Exposure based on data from London (1996-2003)
-	\item Definition of a lag-response and exposure-response function. All the formulas will be in the supplement.
-	\item Generating the outcome from a Poisson
-\end{itemize}
+We start with real exposure data from London for the period 1996-2003, where the specific exposure depends on the generated association (see below). We then define several lagged linear (Section \ref{sec:simuDLM}) and nonlinear (Section \ref{sec:simuDLNM}) exposure-lag-response surfaces. From the defined association, the outcome is generated using a Poisson distribution with an intercept that controls the expected total number of cases $n$ in the simulated outcome series. The number of cases allows to control the signal-to-noise ratio, with low $n$ corresponding to low-power situations \citep{ArmstrongEtAl2020SampleSizeIssues}. For each scenario (defined below), we simulate $n_{sim} = 5,000$ time series datasets.
 
-Evaluation of estimates
-\begin{itemize}
-	\item Bias, standard-error and RMSE
-	\item Coverage of the confidence intervals
-\end{itemize}
+In each scenario, we evaluate the $n_{sim} = 5,000$ estimated exposure-lag-response surfaces using their bias, standard error and root mean squared error (RMSE). These criteria are computed comparing either the full exposure-lag-response surface, or only the overall cumulative ERF. We additionally evaluate inference for constrained DLNMs by estimating the coverage of their confidence intervals (CI). All formulas for true exposure-lag-response surfaces and evaluation criteria are provided in \colorbox{yellow}{Supplementary materials}.
 
-\subsection{Linear DLM}
+\subsection{Linear DLM} \label{sec:simuDLM}
 
-Data-generating mechanism: linear DLM
-\begin{itemize}
-	\item Exposure based on time series of Ozone in London standardised between 0 and 10
-	\item Three lag-response functions: quickly decreasing to 7 days (short), increase then decrease to 7 days (peak), slowly decreasing up to 14 days (long)
-\end{itemize}
+In this first simulation study, we evaluate the properties of distributed lag \textit{linear} models (DLM) with shape and boundary constraints in estimating several lag-response surfaces.
 
-Fitted models
-\begin{itemize}
-	\item Unconstrained model as benchmark with maximum lag of 14. Natural spline with knots at lags 1, 3 and 7
-	\item Bound constraint (equal to 0) at lag 7
-	\item Decreasing constraint up to lag 14
-\end{itemize}
+\subsubsection{Data-generating mechanisms}
 
-Figure \ref{fig:simlags} shows a sample of estimated lag-response functions (LRF) and average LRF across simulations
-\begin{itemize}
-	\item Unconstrained model is unbiased, but sample of estimates highly variable
-	\item Bound constrained DLM unbiased for Short and Peak LRFs with much smaller variation between curves. Biased for the Long LRF.
-	\item Decreasing DLNM almost unbiased for Short LRF with much less variable individual curves. Biased in for Peak LRF but also a little bit for Long LFR. However, similarly more stable curves.
-\end{itemize}
+The exposure $x_t$ is based on Ozone data from the London dataset introduced above, standardised between 0 and 10, which represents a typical increase at which Ozone relative risks (RR) are reported \citep{Vicedo-CabreraEtAl2020ShortTermAssociation}. We consider three different LRFs $w(l)$ to be estimated:
+\begin{enumerate}
+	\item A quickly decreasing one with a maximum lag $L=3$ days (Short);
+	\item A LRF that increases up to $l=2$ and then decreases to a maximum lag of $L=7$ days (Peak);
+	\item A long LRF that slowly decreases to a maximum lag $L=14$ days (Long).
+\end{enumerate}
+These three functions are scaled such that the overall cumulative RR is equal to a plausible 1.1, and the outcome is generated to obtain series with an approximate number of 10,000 cases. 
 
-Interpretation of Table \ref{tab:DLMperf}
-\begin{itemize}
-	\item Shows performances in estimating LRF and overall effect
-	\item To estimate the LRF, the Decreasing constraint tends to minimise the MSE due to smaller standard error
-	\item When estimating the overall cumulative effect however, the Bound constraint minimises the MSE
-	\item In all instances, a constrained model outperforms the unconstrained one.
-\end{itemize}
+On each of the $n_{sim} = 5,000$ generated time series datasets, we fit a DLM with a maximum lag $L=14$ days, specific through natural cubic spline bases with knots at lags 1, 3 and 7 days. Based on this specification, we consider three different constraints:  
+\begin{enumerate}
+	\item An unconstrained DLM as the benchmark (Unconstrained);
+	\item A boundary constraint at $l=7$, which means that the LRF is forced to zero at lags above 7 (Boundary).
+	\item A decreasing constraint up to the maximum lag $L=14$ (Decreasing).
+\end{enumerate}
+All DLMs are compatible with the Short LRF. However, the Decreasing DLM is wrongly constrained for the Peak LRF, and the Boundary DLM is wrongly constrained for the Long LRF. The formulas for true LRFs and the constraint matrices of the fitted DLMs are shown in \colorbox{yellow}{Supplementary materials}.
 
-\begin{figure}[h]
-	\includegraphics[width=\textwidth]{Fig1.pdf}
-	\caption{Average estimated lag-response functions (LRF) from three distributed lag models (columns) for three different data-generating mechanisms (rows). The thick black line indicates the true LRF while the coloured lines indicate the average from 10,000 simulations. Blue identifies unconstrained models, green well constrained ones and red poorly constrained ones. Grey lines show estimated LRFs from a sample of 20 simulations.}
-	\label{fig:simlags}
-\end{figure}
+\subsubsection{Results}
 
-\begin{table}[h]
-	\caption{Performance criteria in estimating three different lag-response functions for the three models. For a given data-generating mechanism, the best model is indicated in \textbf{bold}.}
+Figure \ref{fig:simlags} shows a sample of estimated LRFs along with the average LRF across simulations for each model applied on each true LRF. The unconstrained DLM (blue) is unbiased with an average LRF that matches almost perfectly the true one (black), but is also quite unstable. This is especially visible with the Long LRF in which sample curves display a wide range of different shapes. On the other hand, the Boundary DLM stabilises the fit with little variation between sample curves. The average LRF is also almost identical to the Unconstrained one with the Short and Peak LRFs, but highly biased for the Long LRF. This is no surprise as the latter violated the Boundary constraint, and in this case the model estimate a peak in the LRF where there is none. This pattern is also highly consistent between the sample LRF curves. Finally, the Decreasing DLM tends to stabilise the fit by smoothing the Unconstrained one, but at the cost of a slight bias. If the bias is obvious on the Peak LRF that violates the decreasing constraint, there is also a slight smoothing bias on the Short and Long LRFs.
+
+These results are summarised in \colorbox{yellow}{Supplementary materials} where the Boundary DLM shows both the lowest bias and standard error for the Short and Peak LRFs, while the Decreasing DLM shows best aggregated performances for the Long LRF. However, both models tend to display under-coverage even when the LRF is compatible with their constraints. Experiments with different total number of cases $n$ or overall cumulative RRs suggest that the improvement in performances from constrained DLM is even steeper for smaller $n$, but varies much less with the magnitude of the association. 
+
+Table \ref{tab:DLMperf} show the performance of each model in estimating the overall cumulative RR (equal to 1.1). Despite the smoothing bias for the LRF we mentioned above, the Decreasing DLM is approximately unbiased with, in some instances, a bias even lower than the Unconstrained model. However, it displays negligibly lower standard error than the Unconstrained model, resulting in comparable RMSEs. On the other hand, the Boundary DLM shows higher bias in estimating the overall cumulative RR even when the true LRF is compatible with the constraint (Short and Peak), but with standard errors that are substantially lower than those of the two other DLMs. This results in a noticeably lower RMSE for the Boundary model when the true LRF is compatible with the constraint (Short and Peak), but also a substantially higher RMSE when it is not (Long) due to prohibitively high bias. 
+
+\begin{table}[h!]
+	\caption{Bias, standard error, root mean squared error (RMSE) and coverage of each model in estimating the overall cumulative relative risk (RR). For each measure and each true generated LRF, the best model is indicated by the bold font. }
 	\input{figures/Tab1.txt}
-	\label{tab:DLMperf}
+	\label{tab:simlags}
 \end{table}
 
-\subsection{DLNM}
+\subsection{DLNM} \label{sec:simuDLNM}
 
-Data-generating mechanism (full surface will be shown in the supplement)
-\begin{itemize}
-	\item Exposure based on temperature in London
-	\item Plausible temperature-mortality association with an inverse J-shape ERF
-	\item Quickly decaying LRF for heat and LRF with a peak for cold
-	\item Simulate an approximate total number of deaths, from 1000 (low power) to 100,000 (high power)
-\end{itemize}
+In this second simulation study, we compare the DLNM with various constraints in estimating a typical exposure response function of temperature-related mortality. This is a task for which the unconstrained DLNM has been shown to perform well and constitutes a challenging benchmark \citep{Gasparrini2016ModellingLaggedAssociations}.
 
-Fitted models
-\begin{itemize}
-	\item Baseline model: maximum lag of 21 days, modelled with typical parametrisation of temperature-mortality relationship
-	\item Alternative: ERF modelled through B-splines with varying numbers of degrees of freedom: from 3 (smooth) to 10 (very flexible)
-	\item Increasing constraint as an over-constrained model that ignores effect of cold
-	\item Convex constraint on exposure dimension, enforced at all lags. Slightly overconstrained because this will be different than the truth at some lags.
-	\item Convex constraint on the overall cumulative only. Respects the true surface.
-\end{itemize}
+\subsubsection{Data-generating mechanism}
 
-Figure \ref{fig:simperf} shows performance criteria for different number of cases and cross-basis specification
-\begin{itemize}
-	\item Unconstrained model is highly sensitive to the number of cases, as well as to the cross-basis specification to a lesser extent
-	\item Unconstrained highly biased for low number of cases and almost unbiased when number of cases increases
-	\item Increasing constraint adds substantial bias but stabilises the fit resulting a good RMSE at low number of cases and poor at high number of cases.
-	\item Overall convex is the best model with low bias across specifications and number of cases, and standard error that is much lower than the unconstrained model. Generally shows lowest RMSE across the board.
-	\item Constrained models show slight undercoverage, minimal in the case of the overall convex model.
-\end{itemize}
+This time, the exposure $x_t$ is taken as daily temperature data from London, which are rescaled to take values between $-20^{\circ}$C and $35^{\circ}$C. We created an inverse J-shaped ERF with a minimum at $20^{\circ}$C, with the risk increasing slowly for colder temperatures, and exponentially for hotter temperatures. We considered a maximum lag of 21 days, with two different LRFs a: i) increase and decrease similarly to the Peak LRF of Section \ref{sec:simuDLM} for cold temperatures, and ii) a quickly decreasing one similar to the Short LRF of Section \ref{sec:simuDLM}. Using this defined exposure-lag-response surface, we simulated $n_{sim} = 5,000$ outcome series from a Poisson distribution with an additional offset to simulate series with an approximate number of cases ranging from $n=100$ to $n=100,000$.  
 
-\begin{figure}[h]
-	\includegraphics[width=\textwidth]{Fig2.pdf}
-	\caption{Estimation performances and coverage in estimating of the overall cumulative association by distributed lag nonlinear models. Left panels show the performances versus the cross-basis specification when data have been generated to have a total of 10,000 cases. Panels on the right show the performances versus the number of cases for a classic cross-basis used in temperature-mortality studies.}
-	\label{fig:simperf}
-\end{figure}
+On each generated time series, we fitted a DLNM with a typical parametrisation, \textit{i.e.} quadratic B-splines with knots placed at the 10th, 75th and 90th percentiles of the temperature distribution for the ERF, and natural cubic splines with three internal knots placed regularly on the lag scale \citep{GasparriniEtAl2015MortalityRiskAttributable}. With this parametrisation we considered four different models:
+\begin{enumerate}
+	\item An unconstrained model acting as the benchmark.
+	\item An increasing shape constraint applied across the whole surface (Surface:increase).
+	\item A convex shape constraint applied across the whole surface (Surface:convex).
+	\item A convex shape constraint on the overall cumulative ERF only (Overall:convex).
+\end{enumerate}
+The Surface:increase over-constrains the surface as the true ERF is clearly not monotonic, while the Surface:convex is a slight over-constraint since the ERF is not convex at every single lag due to the different LRFs between heat and cold. On the other hand, the Overall:convex constraint is compatible with the generated association.
 
-Figure \ref{fig:simDLNM} shows average estimated overall cumulative ERF for various number of cases
-\begin{itemize}
-	\item The unconstrained case shows downward bias for low number of cases and unbiased for higher number of cases
-	\item Convex model tends to overcompensate the convexity due to adding convexity across lags
-	\item Overall convex is very close to the true function in all cases with only some slight bias at the cold end
-\end{itemize}
+In the following we will illustrate the obtained exposure-lag-response surface, overall cumulative ERF and specific LRFs. When discussing the performances we report the absolute bias, standard error, root mean-squared error (RMSE) and coverage integrated over the overall cumulative ERF. All formulas for the generated surface and performance measures are provided in \colorbox{yellow}{Supplementary materials}.
 
-\begin{figure}[h]
-	\includegraphics[width=\textwidth]{Fig3.pdf}
-	\caption{Estimated overall cumulative association by each model for different generated number of cases with a classic cross-basis specification. Thick black lines indicates the true generated association and color lines the average over the simulations.}
-	\label{fig:simDLNM}
-\end{figure}
+\subsubsection{Results}
+
+Figure \ref{fig:simDLNM} shows several aspects of the average fit over the $n_{sim} = 5,000$ simulations for generated series of $n=10,000$ cases. The top row confirms that the unconstrained model is almost unbiased by being very close to the true curves, but with a significant variability around the average as shown by the individual fitted curves. The surface:increase constraint is much more stable but highly biased towards the null, even in the heat part of the curve ($x > 20^{\circ}$C). This is illustrated by the extremely flat exposure-lag-response surface. Similarly, the surface:convex constraints results in an exposure-lag-response surface that is smoother than the unconstrained one. However, it is visibly convex at all lags $l$ even when the true generated surface is not, which results in an upward bias in the overall-cumulative ERF and the displayed LRF. Finally, the overall:convex constraint, compatible with the true generated surface results in an average estimate very close to the unconstrained model, \textit{i.e.} unbiased.
+
+These results are summarised in Table \ref{tab:simDLNM} which shows the bias, standard error, RMSE and coverage of each model. It shows that the Overall:convex constraint, being appropriate, achieves as low a bias as the unconstrained model. Combined with reduced standard error, this results in a substantially lower RMSE than the unconstrained model. However, note that there is a slight undercoverage of the model with Overall:convex constraint. The RMSE gain is also obtained for the Surface:convex constraint despite being slightly over-constrained. Indeed, the small increase in bias is largely compensated by the gains in standard error. A similar conclusion can be reached for the Surface:increase constraint, although in this case the bias is substantially increased. Note that the high bias results in an extremely low coverage. 
+
+Table \ref{tab:simDLNM} also reports these results for an alternative model in which the ERF $f(x)$ is specified through a quadratic B-spline with 10 degrees of freedom, a much more complex parametrisation than the classic one. It shows that the RMSE increases noticeably for the unconstrained model, while remaining constant for the other models. This shows the regularising property of shape constraints.
+
+\begin{table}[h!]
+	\caption{Bias, standard error, root mean squared error (RMSE) and coverage of each model in estimating the overall cumulative exposure-response function (ERF) for two different DLNM specification. For each measure and specification, the best model is indicated by the bold font. }
+	\input{figures/Tab2.txt}
+	\label{tab:simDLNM}
+\end{table}
+
+Figure \ref{fig:ovERFbyN} shows how the overall cumulative ERF changes depending on the approximate number of cases $n$ generated, a crucial component to determine the power of a study \citep{ArmstrongEtAl2020SampleSizeIssues}. It clearly shows that the unconstrained DLNM becomes biased with $n$ below 10,000, with the average showing a dip at the extremes (a phenomenon often encountered in real data analysis). Bias also becomes more apparent at low $n$ for the surface:increase and surface:convex constraints. In particular, the latter shows pronounced convexity at the lowest $n$, a result of increased bias at all lags that cumulates into the overall cumulative ERF. However, the appropriate overall:convex constraint remains remarkably stable across values of $n$, with a slight over-estimation of the overall cumulative ERF at the cold end of the temperature distribution.
 
 \section{Application}  
 
-Description of application
-\begin{itemize}
-	\item Data from the city of Venezia, Italy (2011-2021)
-	\item Data from ISTAT and ERA5, described in \citet{MasselotGasparrini2025ModellingExtensionsMultilocation}
-	\item Temperature-related mortality for 5 age groups: 0-44, 45-64, 65-74, 75-84, 85+ 
-\end{itemize}
+In this application, we linked all-age mortality from ISTAT to time series of coarse particulate matter ($\text{PM}_{10}$) and temperature in the city of Ancona (Italy) for the period 2011-2014. This is a relatively small city with only 3,469 deaths over the selected four-year period, resulting in a low-power situation. To estimate the association between mortality and the two exposures, we fitted a quasi-Poisson regression with a linear DLM specification for $\text{PM}_{10}$ and a full DLNM for temperature, along with a day-of-week indicator and a natural cubic spline of time with 7 degrees of freedom per year. 
 
-Models fitted
-\begin{itemize}
-	\item Classic model (i.e. with typical quadratic B-spline and knots)
-	\item Convex on the overall cumulative only
-	\item Regular knots with 10 degrees of freedom on exposure dimension, with convexity on overall cumulative
-\end{itemize}
+We fit four different models:
+\begin{enumerate}
+	\item An unconstrained model where the $\text{PM}_{10}$ DLM is specified with a maximum lag of $L=7$ days and a natural cubic splines with two internal knots equally spaced on the log-scale, and the temperature cross-basis is specified using a classic parametrisation exactly as in Section \ref{sec:simuDLNM}.
+	\item The same model but with two constraints: i) a boundary constraint on the $\text{PM}_{10}$ DLM and a convexity constraint on the overall cumulative ERF of the temperature cross-basis.
+	\item A more complex specification where the maximum lag of $\text{PM}_{10}$ is increased to $L=14$ days with a third interior knot on the natural cubic spline, and where the number of knots for the ERF of the temperature cross-basis is increased to reach 10 degrees of freedom. The constraints remain identical to the previous model.
+	\item A $\text{PM}_{10}$ DLM specific through strata with breaks at lags 1, 3, 7, and 11, with a non-negativity constraint. The temperature cross-basis is identical to model 3 (10 degrees of freedom on the ERF) but this time we add two constraint, a non-increasing one for temperatures below $10^{\circ}\text{C}$ and a non-decreasing one for temperatures above $25^{\circ}\text{C}$.
+\end{enumerate}
 
-Results (Figure \ref{fig:application})
-\begin{itemize}
-	\item The classic model is unstable and wiggly, especially for younger age groups
-	\item The constrained models stabilise the estimated overall cumulative association avoiding dips at the bounds of the domain.
-	\item Increasing degrees of freedom has a marginal impact on the estimated overall cumulative association with the constraint
-\end{itemize}
+The estimated $\text{PM}_{10}$ LRF $w(l)$ are shown in Figure \ref{fig:application}. The unconstrained model results in unstable estimates with highest RRs at lag 3 and 4 for $\text{PM}_{10}$ and a protective RR at lag 7 (top row). Adding the boundary constraint of model 2 results in patterns more consistent with the current evidence, that is highest RRs are at lags 1 and 2 (second row). Increasing the maximum lag to $L=14$ days results in the same pattern but more distributed over time, with lags 1 to 3 showing the highest RRs (third row). Finally, using strata with a non-negative constraint (bottom row) results in the same pattern but smoother, with the RR remaining constant from lag 1 to 6 and decreasing after.
 
-Performances (Table \ref{tab:applperf})
-\begin{itemize}
-	\item Convex classic model improves qAIC upon the classic model
-	\item The high df has higher qAIC due to the increase in degrees of freedom (from 20 to 40)
-	\item In some models it is still only marginally higher than the classic model
-\end{itemize}
+The association between temperature and all-cause mortality is summarised in the overall cumulative ERFs $f_{tot}(x)$ shown in the right column of Figure \ref{fig:application}. The unconstrained one is approximately U-shaped (second row), apart from a sudden decrease in risk above $25^{\circ}\text{C}$, which can be due to the small population size as was shown in Figure \ref{fig:ovERFbyN}. Increasing the degrees of freedom for the ERF $f(x)$ specification (third row) results in a curve with sharper increases in risks at extreme temperatures, with a wide "comfort zone" between 10 and $20^{\circ}\text{C}$. Changing the constraint to the decrease/increase one of model four (bottow row) results in a curve that is very similar to the unconstrained one, but without the dip at extreme heat. In fact, in that case the risk sharply increases for extreme heat.
 
-\begin{figure}[h]
-	\includegraphics[width=\textwidth]{Fig4.pdf}
-	\caption{Overall cumulative association between daily temperature and mortality for five age groups, fitted by three different models. The classic model corresponds to an unconstrained DLNM with knots paced at the 10th, 75th and 90th percentiles on the exposure dimension. The convex classic model adds a convexity constraint on the overall cumulative association, while the convex high df model corresponds to 10 degrees of freedom with regular knots and a convexity constraint on the overall cumulative association. Bands correspond to 95\% confidence intervals.}
-	\label{fig:application}
-\end{figure}
-
-\begin{table}[h]
-	\caption{Quasi Akaike Information Criterion (qAIC) of each model in the application, corrected by the constraints. For a given age-group, the lowest qAIC is indicated in \textbf{bold}.}
-	\input{figures/Tab2.txt}
-	\label{tab:applperf}
-\end{table}
+It is interested to compare the expected degrees of freedom (EDF) of each model using previously developed formula \citep{MasselotEtAl2026ConstrainedIterativelyReweighted}. The two specifications for $\text{PM}_{10}$ and temperature add to 29 degrees of freedom (25 for temperature and four for $\text{PM}_{10}$) without counting all nuisance parameters. The constraints in model 2 decrease the EDF to 25.2, removing almost four degrees of freedom and therefore resulting in narrower CIs. Increasing the complexity of the two specifications increases the total degrees of freedom to 55, which is reduced to and EDF of less than 50 by the constraints, while the constraints of model 4 further reduce the EDF to 36.9. This reduction in EDF leads to smaller quasi-Akaike Information Criteria (qAIC) for the constrained models. The unconstrained model has the highest one with 4383.8, and the qAIC reduces for each model, reaching a minimum of 3685.4 for the fourth model. This suggests that constraints help improving estimation performances, and that more complex specifications don;t necessarily increase the qAIC when the models are constrained. 
 
 \section{Discussion}
 
-Summary of proposed model
-\begin{itemize}
-	\item Shape-constrained DLNM 
-	\item Derivative-based constraints and bound constraints
-	\item Constraining cross-basis, overall cumulative, or slices
-	\item Fitted with the CIRLS framework
-\end{itemize}
+In this paper, we develop a range of constraint matrices to apply several types of shape and boundary restrictions to distributed lag linear and nonlinear models. The developed method allows to constraint either the whole or parts of the exposure-lag-response surface, including reduced constraints for the overall cumulative ERF. This provides an easy method to apply a variety of constraints such as monotonicity, convexity and concavity, as well as boundary constraints. This work extends the CIRLS framework to the class of DLNMs, key models in the analysis of the association between ambient environmental exposures and human health. These constraints are implemented in the R package cirls, allowing for easy application of the proposed constraints in an environment familiar to many epidemiologists.
 
-Properties
-\begin{itemize}
-	\item Lower MSE of shape-constrained DLNM even when over-constrained
-	\item Due to lowering the estimation variance
-	\item Regularises the estimate
-\end{itemize}
+We perform a range of simulations showing that appropriate constraints allow a clear gain in estimation RMSE, both across the whole exposure-lag-response surface and for the overall cumulative ERF. Indeed, well chosen constraints stabilise the estimation with a substantial decrease of the standard error of the estimates, while keeping a bias similar to the unconstrained model. This gain is shown to be particularly important in low-power situations by being robust to a decrease of sample size. The simulations also suggest that even slightly wrong constraints can bring a net benefit in RMSE by decreasing the standard error enough to compensate for increased bias. This result is consistent with the general CIRLS framework which showed that slightly over-constrained models can still result in smaller RMSEs \citep{MasselotEtAl2026ConstrainedIterativelyReweighted}.
 
-Limitations
-\begin{itemize}
-	\item Centering makes constraining LRF challenging for nonlinear ERFs
-	\item Confidence intervals that follow the constraints are difficult to obtain
-\end{itemize}
+The regularisation properties of shape-constraints have already been observed for unidimensional smoothing, especially with shape-constrained splines \citep{Meyer2008InferenceUsingShaperestricted}. Indeed, the constraints themselves prevent over-fitting by prohibiting undesirable shapes, which leads to regularised estimates with good properties in terms of squared error loss. This results in fits that are remarkably robust to the number of chosen basis functions. Therefore, when the assumptions are reasonable, shape-constraints represent a good alternative to classical smoothing penalties, without the need to tune a smoothing parameter. It has also been shown that imposing shape constraints in addition to classical smoothing penalties further reduces the RMSE, leading to optimal convergence rates \citep{MammenThomas-Agnan1999SmoothingSplinesShape}. We have shown that these good properties are also captured by boundary constraints which also regularised the fit despite being technically applied only at the boundaries. This is a similar effect to natural cubic splines that use a constraint on the second derivative to stabilise the fit at the boundaries. These findings generalise to linear constraints where, for instance, sign-constraints have proven competitive with the Lasso in terms of variable selection when the sign assumptions are correct \citep{Meinshausen2013SignconstrainedLeastSquares}.
 
-Further research
-\begin{itemize}
-	\item Integration into two-stage modelling framework
-	\item Confidence intervals and variance-covariance matrix
-\end{itemize}
+There are still limitations to the proposed constrained DLNMs. The main one being the difficulty to apply constraints to the LRFs when the ERFs are nonlinear, which comes from the centering performed to obtain an exposure of reference. A workaround is possible by defining the constraints relative to a specific centering. However, this is inconsistent with a typical application of DLNMs in which the centering is defined after the fit, typically using the minimum of the overall cumulative ERF \citep{TobiasEtAl2021GeographicalVariationsMinimum}. Another limitation is the under-coverage observed for confidence intervals, even for appropriately specified constraints. Indeed, the confidence we are using assume normality of the coefficient, which is inaccurate when constraints are involved \citep{MasselotEtAl2026ConstrainedIterativelyReweighted}. An alternative is to use pointwise sample quantiles from simulated exposure-lag-response surfaces, using a truncated multivariate normal. However, there are also limitations related to the difficulty to sample on the exact boundary of the constraint region, which can lead to confidence intervals that do not cover the point estimate everywhere. Proper confidence intervals for shape-constrained smooths is still a challenging and open research area \citep{Wood2026ShapeConstrainedAdditive}.
+
+DLNMs are often used in a multi-location framework, in which coefficients from multiple locations are pooled together to strengthen the estimates \citep{MasselotGasparrini2025ModellingExtensionsMultilocation}. However, the coefficients are typically assumed to be multivariate normal and the effect of constraints on meta-analysis models is still unclear. Therefore, further research is needed to integrate shape and boundary constrained DLNMs into the multi-location framework, which is now routine in environmental epidemiology. 
 
 \bibliography{bibliography}
 
+\begin{figure}[h]
+	\includegraphics[width=\textwidth]{Fig1.pdf}
+	\caption{Average estimated LRF from a DLM across the $n_{sim} = 5,000$ simulations for three different LRF generating mechanism (rows) and three different constraints (columns). Grey lines show a sample of 15 fitted curves, the black curve the true association, and coloured curves the average estimation.}
+	\label{fig:simlags}
+\end{figure}
+
+\begin{figure}[h]
+	\includegraphics[width=\textwidth]{Fig2.pdf}
+	\caption{Average estimations from the $n_{sim} = 5,000$ simulations from a DLNM with classic parametrisation and four different constraints. The left column shows the exposure-lag-response surface, the middle column the overall cumulative ERF, and the right one a LRF at $30^{\circ}$C. Grey lines show a sample of 15 fitted curves, the black one the true association, and coloured lines the average estimation.}
+	\label{fig:simDLNM}
+\end{figure}
+
+
+\begin{figure}[h]
+	\includegraphics[width=\textwidth]{Fig3.pdf}
+	\caption{Estimated overall cumulative exposure-response function (ERF) by number of cases $n$ in the simulated outcome for each compared model. The black curve indicate the true generated overall cumulative ERF and coloured curves the average estimate across the $n_{sim}$ simulated series. Darker colours indicate smaller $n$ and lighter colours higher $n$.}
+	\label{fig:ovERFbyN}
+\end{figure}
+
+
+\begin{figure}[h]
+	\includegraphics[width=\textwidth]{Fig4.pdf}
+	\caption{Estimated associations for four different models fitted on all-cause mortality in Ancona. The left column shows the estimated lag-response function (LRF) of $\text{PM}_{10}$, and the right column the estimated overall cumulative exposure-response function (ERF) $f_{tot}(x)$ for temperature. vertical segments and shaded bands indicate 95\% confidence intervals.}
+	\label{fig:application}
+\end{figure}
 
 \end{document}

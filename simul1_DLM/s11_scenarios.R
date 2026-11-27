@@ -25,7 +25,7 @@ z <- qnorm(1 - al/2)
 nsamp <- 15
 
 # Folder to store results
-respath <- "simul1_DLM/results"
+respath <- "simul1_DLM"
 
 #--------------------
 # Data-generating mechanism
@@ -65,7 +65,7 @@ lrfs <- list(
   Short = function(lag, rr) decay(lag, maxlag = 3, rr),
   
   # Second one: short peak
-  Peak = function(lag, rr) peak(lag, pk = 2, maxlag = maxlag, rr),
+  Peak = function(lag, rr) peak(lag, pk = 2, maxlag = 7, rr),
   
   # Third one: longer lag
   Long = function(lag, rr) decay(lag, maxlag = maxlag, rr)
@@ -102,7 +102,7 @@ conslist <- list(
   Unconstrained = NULL,
   
   # Null from lag 7
-  Bound = ~ bound(cb, dim = "lag", thr = 3),
+  Boundary = ~ bound(cb, dim = "lag", thr = 7),
   
   # Decreasing lags
   Decreasing = ~ shape(cb, dim = "lag", shape = "dec")

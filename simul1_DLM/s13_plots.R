@@ -18,13 +18,9 @@ scenarios <- read.csv(sprintf("%s/scenarios.csv", respath))
 
 #----- Detailed results
 
-# Get files
-filelist <- list.files(respath)
-excl <- filelist[!grepl("detailed", filelist)]
-
 # Open the dataset
-detres <- open_csv_dataset(respath, 
-    factory_options = list(selector_ignore_prefixes = excl)) |>
+detres <- open_csv_dataset(sprintf("%s/results", respath), 
+    col_types = schema(true = double())) |>
   mutate(file = add_filename()) |>
   collect()
 
@@ -34,39 +30,22 @@ detres <- mutate(detres,
     file = NULL) |>
   left_join(scenarios)
 
-#----- Aggregate results
-
-# Aggregate LRF results (excluding overall)
-aggres <- subset(detres, lag != "overall") |>
-  summarise(absbias = mean(abs(bias)), 
-    empse = sqrt(mean(empse^2)), 
-    mse = mean(mse), 
-    normcov = mean(normcov), simcov = mean(simcov),
-    .by = c("model", "lrf"))
-
-# Get overall
-ovres <- mutate(detres, absbias = abs(bias)) |>
-  subset(lag == "overall", colnames(aggres))
-
-# Put together
-aggres <- bind_rows(list(LRF = aggres, Overall = ovres), .id = "type")
-
 # Code factor levels
-aggres <- mutate(aggres, lrf = factor(lrf, levels = names(lrfs)),
+detres <- mutate(detres, lrf = factor(lrf, levels = names(lrfs)),
   model = factor(model, levels = names(conslist)))
 
 #-------------------------
-# Figure: Sample curves
+# Parameters
 #-------------------------
 
-# Remove the estimate for overall association
-plotres <- subset(detres, lag != "overall") |>
-  # Factors for plotting
-  mutate(lrf = factor(lrf, levels = names(lrfs)), 
-    model = factor(model, levels = names(conslist)),
-    lag = as.integer(lag))
+# Scenario to display
+npl <- 10000
+rrpl <- 1.1
 
-# Colors of average curves
+# Multiplicative factor for measures
+fac <- 100
+
+# Color palette
 # colpals <- list(
 #   Short = c(Unconstrained = 4, Bound = 3, Decreasing = 3),
 #   Peak = c(Unconstrained = 4, Bound = 3, Decreasing = 2),
@@ -75,10 +54,24 @@ plotres <- subset(detres, lag != "overall") |>
 pal <- c(scico(1, begin = 0.4, end = 0.4, pal = "cork"), # Uncons
   scico(1, begin = 0.7, end = 0.7, pal = "cork"), # Good
   scico(1, begin = 0.8, end = 0.8, pal = "vik")) # Bad
+
+# Shape palette
+pchs <- seq_along(conslist) + 14; names(pchs) <- names(conslist)
+
+#-------------------------
+# Figure: Sample curves
+#-------------------------
+
+# Keep only lag-specific rows as those that are numeric
+# and select the scenario for display
+plotres <- mutate(detres, lag = as.integer(lag)) |>
+  subset(!is.na(lag) & n == npl & rr == rrpl)
+
+# Colors of average curves
 colpals <- list(
-  Short = c(Unconstrained = pal[1], Bound = pal[2], Decreasing = pal[2]),
-  Peak = c(Unconstrained = pal[1], Bound = pal[2], Decreasing = pal[3]),
-  Long = c(Unconstrained = pal[1], Bound = pal[3], Decreasing = pal[2])
+  Short = c(Unconstrained = pal[1], Boundary = pal[2], Decreasing = pal[2]),
+  Peak = c(Unconstrained = pal[1], Boundary = pal[2], Decreasing = pal[3]),
+  Long = c(Unconstrained = pal[1], Boundary = pal[3], Decreasing = pal[2])
 )
 
 #----- Create plot basic layout 
@@ -108,8 +101,8 @@ lrfplots <- sapply(seq_along(lrfs), \(m){
   lrfres <- subset(plotres, lrf == lrfnm)
   
   # Set coordinates and title
-  lrfpl <- pl + coord_cartesian(ylim = 
-      range(exp(c(lrfres$true, lrfres$true + lrfres$bias)))) + 
+  lrfpl <- pl + coord_cartesian(
+      ylim = range(exp(c(lrfres$true, lrfres$true + lrfres$bias)))) + 
     labs(title = lrfnm)
   
   # Add sample curves
@@ -139,31 +132,56 @@ ggsave("manuscript/figures/Fig1.pdf", height = 9, width = 10)
 # Table: results
 #-------------------------
 
-#----- Reorganise table
+#----- Parameters
 
 # Variables to select and arranging order
-arrvars <- c(Estimate = "type", 'True LRF' = "lrf", Model = "model")
-dispmeas <- c('Absolute bias' = "absbias", "Standard Error" = "empse", 
-  RMSE = "mse", Coverage = "normcov")
+arrvars <- c('True LRF' = "lrf", Model = "model")
 
-# Select variables, results and order
-tabdat <- select(aggres, all_of(arrvars), all_of(dispmeas)) |>
-  arrange(pick(all_of(names(arrvars))))
+# Measures to display
+dispmeas <- c('Bias' = "bias", "Standard Error" = "empse", 
+  RMSE = "mse", Coverage = "cov")
+
+# Multiplicative factor
+fac <- c(100, 100, 100, 1)
+
+#----- Reorganise table
+
+# Select scenarios and arrange
+tabdat <- subset(detres, lag == "overall" & n == npl & rr == rrpl) |> 
+  arrange(across(all_of(arrvars)))
 
 # Compute RMSE
-tabdat$RMSE <- sqrt(tabdat$RMSE)
+tabdat$mse <- sqrt(tabdat$mse)
 
-# Find the lowest value for each LRF type
-# best <- summarise(tabdat, across(names(dispmeas), which.min), 
-#   Coverage = which.min(abs(Coverage - .95)), .by = names(arrvars)[1:2])
-best <- reframe(tabdat, across(names(dispmeas), ~ .x == min(.x)), 
-  Coverage = abs(Coverage - .95) == min(abs(Coverage - .95)), 
-  .by = names(arrvars)[1:2])
+# Select best model in each scenario
+best <- reframe(tabdat, bias = abs(bias) == min(abs(bias)),
+  empse = empse == min(empse),
+  mse = mse == min(mse), 
+  cov = abs(cov - .95) == min(abs(cov - .95)), 
+  .by = lrf)
+  
+# Create new variables for measure (potentially with se)
+newnm <- rep("", length(dispmeas))
+for (i in seq_along(dispmeas)) {
+  
+  # Generate name
+  newnm[i] <- names(dispmeas)[i]
+  if (fac[i] != 1) newnm[i] <- paste0(newnm[i], " ($\\times$", fac[i], ")")
+  
+  # Create new variable
+  tabdat[[newnm[i]]] <- tabdat[[dispmeas[i]]] * fac[i]
+  # tabdat[[newnm[i]]] <- sprintf("%1.3f (%1.3f)", tabdat[[dispmeas[i]]] * fac[i], 
+  #   tabdat[[sprintf("%s_se", dispmeas[i])]] * fac[i])
+}
+
+# Select variables
+tabdat <- select(tabdat, all_of(arrvars), all_of(newnm))
 
 #----- Create latex table
 
 # Initialise table and add names
-tab <- kbl(tabdat[,-1], format = "latex", digits = 4, booktabs = T)
+tab <- kbl(tabdat[,-1], format = "latex", digits = 4, booktabs = T,
+  escape = F)
 
 # Add group row and bold for best model
 grpvar <- names(arrvars)[1]
@@ -173,10 +191,9 @@ for (i in unique(tabdat[[grpvar]])){
 }
 
 # Add bold
-for (j in names(dispmeas)) {
-  # bvec <- rep(F, NROW(tabdat))
-  # bvec[(seq_len(length(lrfs)) - 1) * length(conslist) + best[[j]]] <- T
-  tab <- column_spec(tab, column = which(names(tabdat[,-1]) == j), bold = best[[j]])
+for (j in seq_along(newnm)) {
+  tab <- column_spec(tab, column = which(names(tabdat[,-1]) == newnm[j]), 
+    bold = best[[j + 1]])
 }
 
 # Merge some cells

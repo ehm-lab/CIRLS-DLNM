@@ -22,11 +22,11 @@ scenarios <- expand.grid(c(dgmpars, list(lrf = names(lrfs)))) |>
 
 # Intialise progress
 cat("Starting simulations: ", format(Sys.time(), "%Y-%m-%d %X"), "\n", 
-  file = "simul1_DLM/trace.txt")
+  file = sprintf("%s/trace.txt", respath))
 
 # Prepare results folder
-unlink(respath, recursive = TRUE)
-dir.create(respath, recursive = T)
+unlink(sprintf("%s/results", respath), recursive = TRUE)
+dir.create(sprintf("%s/results", respath), recursive = T)
 
 # Save scenarios
 write.csv(scenarios, sprintf("%s/scenarios.csv", respath), 
@@ -113,6 +113,9 @@ simures <- foreach(sc = iter(scenarios, by = "row"), .errorhandling = "pass",
     
     # Coverage
     inc <- cmres$low <= true & cmres$hi >= true
+    
+    # Number of simulations that went through
+    nok <- sum(apply(cmres$fit, 2, \(x) !all(is.na(x))))
 
     #----- Compute detailed performance measures
     
@@ -124,20 +127,46 @@ simures <- foreach(sc = iter(scenarios, by = "row"), .errorhandling = "pass",
         
       # Bias
       bias = rowMeans(matdiff, na.rm = T),
-      bias_se = apply(cmres$fit, 1, function(x) sqrt(var(x, na.rm = T)/nsim)),
+      bias_se = apply(cmres$fit, 1, function(x) sqrt(var(x, na.rm = T) / nok)),
         
       # Standard error
       empse = apply(cmres$fit, 1, sd, na.rm = T),
-      empse_se = apply(cmres$fit, 1, sd, na.rm = T) / sqrt(2 * (nsim - 1)),
+      empse_se = apply(cmres$fit, 1, sd, na.rm = T) / sqrt(2 * (nok - 1)),
         
       # MSE
       mse = rowMeans(matdiff^2, na.rm = T),
-      mse_se = apply(matdiff^2, 1, sd, na.rm = T) / sqrt(nsim),
+      mse_se = apply(matdiff^2, 1, sd, na.rm = T) / sqrt(nok),
         
       # Normal coverage
       cov = rowMeans(inc, na.rm = T),
       cov_se = sqrt(rowMeans(inc, na.rm = T) * 
-          (1 - rowMeans(inc, na.rm = T)) / nsim)
+          (1 - rowMeans(inc, na.rm = T)) / nok)
+    )
+    
+    #----- Compute aggregated performance measures
+    
+    # Index to select
+    indlrf <- detperf$lag != "overall"
+    
+    # In a new data.frame
+    aggperf <- data.frame(lag = "aggregated") |> mutate(
+        
+      # Compute (absolute) bias for the whole LRF
+      bias = mean(abs(matdiff[indlrf,]), na.rm = T),
+      bias_se = sd(abs(matdiff[indlrf,]), na.rm = T) / 
+        sqrt((nok * (maxlag + 1))),
+        
+      # Standard error
+      empse = sd(cmres$fit[indlrf,], na.rm = T),
+      empse_se = empse / sqrt(2 * (nok - 1) * (maxlag + 1)),
+        
+      # MSE
+      mse = mean(matdiff[indlrf,]^2, na.rm = T),
+      mse_se = sd(matdiff[indlrf,]^2, na.rm = T) / sqrt(nok * (maxlag + 1)),
+        
+      # Normal coverage
+      cov = mean(inc[indlrf,], na.rm = T),
+      cov_se = sqrt(cov * (1 - cov) / (nok * (maxlag + 1)))
     )
     
     #----- Tidy and return
@@ -145,6 +174,9 @@ simures <- foreach(sc = iter(scenarios, by = "row"), .errorhandling = "pass",
     # Add a sample of curves
     colnames(cmres$fit) <- sprintf("fit%i", 1:nsim)
     detperf <- cbind(detperf, cmres$fit[,seq_len(nsamp)])
+    
+    # Add aggregated
+    detperf <- bind_rows(detperf, aggperf)
 
     # Return
     detperf
@@ -154,21 +186,21 @@ simures <- foreach(sc = iter(scenarios, by = "row"), .errorhandling = "pass",
   
   # Trace
   cat("Completed scenario", sc$sc, "-", format(Sys.time(), "%Y-%m-%d %X"), "\n",
-    file = "simul1_DLM/trace.txt", append = T)
+    file = sprintf("%s/trace.txt", respath), append = T)
   
   # Names the different models and transpose list
   names(scres) <- names(conslist)
   
   # Write detailed results
   bind_rows(scres, .id = "model") |>
-    write_csv_arrow(sprintf("%s/detailed_sc%i.csv", respath, sc$sc))
+    write_csv_arrow(sprintf("%s/results/sc%i.csv", respath, sc$sc))
   
   # Report
   NULL
 }
 
 # Finish line
-cat("Success!\n", file = "simul1_DLM/trace.txt", append = T)
+cat("Success!\n", file = sprintf("%s/trace.txt", respath), append = T)
 
 # Add names
 names(simures) <- scenarios$sc
@@ -176,4 +208,4 @@ names(simures) <- scenarios$sc
 # Check errors
 errind <- sapply(simures, inherits, "error")
 cat("Failed simulations: ", paste(which(errind), collapse = ", "), 
-  file = "simul1_DLM/trace.txt", append = T)
+  file = sprintf("%s/trace.txt", respath), append = T)

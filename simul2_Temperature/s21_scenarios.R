@@ -33,7 +33,7 @@ respath <- "simul2_Temperature/results"
 #----- Parameters
 
 # Exposure and lag range
-varres <- 40
+varres <- 56
 maxlag <- 21
 
 # Varying data-generating mechanism scenarios
@@ -109,9 +109,9 @@ cbpars <- list(lag = maxlag,
 # Varying specification
 cblist <- list(
   Classic = list(knots = quantile(X, c(.1, .75, .9), na.rm = T)),
-  df5 = list(df = 5),
-  df7 = list(df = 7),
-  df10 = list(df = 10)
+  # '5 df' = list(df = 5),
+  # '7 df' = list(df = 7),
+  '10 df' = list(df = 10)
 )
 
 # Centering for prediction

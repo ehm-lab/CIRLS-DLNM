@@ -14,21 +14,21 @@ source("simul2_Temperature/s21_scenarios.R")
 #----- Scenarios
 
 # Read list of scenarios
-dgmscen <- read.csv(sprintf("%s/dgm_scenarios.csv", respath))
+dgmscen <- read.csv("simul2_Temperature/dgm_scenarios.csv")
 
 # Read list of models
-modscen <- read.csv(sprintf("%s/models.csv", respath)) |>
+modscen <- read.csv("simul2_Temperature/models.csv") |>
   rename(model = "sc")
 
 #----- Detailed results
 
-# Get files
-filelist <- list.files(respath)
-excl <- filelist[!grepl("detailed", filelist)]
+# Create schema
+types <- lapply(sprintf("fit%i", 1:nsamp), \(nm) field(nm, double()))
+types <- c(types, list(field("true", double())))
+sch <- schema(types)
 
 # Open the dataset
-detres <- open_csv_dataset(respath, 
-    factory_options = list(selector_ignore_prefixes = excl)) |>
+detres <- open_csv_dataset(respath, col_types = sch) |>
   mutate(file = add_filename()) |>
   collect()
 
@@ -43,26 +43,9 @@ detres <- mutate(detres,
 detres <- mutate(detres, 
   cons = factor(cons, levels = names(conslist)),
   cb = factor(cb, levels = names(cblist)),
-  df = as.numeric(str_extract(cb, "\\d+")))
-
-#----- Aggregated results
-
-# Aggregate by overall cumulative or full surface
-aggres <- mutate(detres, type = ifelse(lag == "overall", "overall", "mat")) |>
-  summarise(absbias = mean(abs(bias)), 
-    empse = sqrt(mean(empse^2)), 
-    mse = mean(mse), 
-    normcov = mean(normcov), simcov = mean(simcov),
-    .by = c("model", "sc", "type"))
-
-# Add scenarios
-aggres <- aggres |> left_join(dgmscen) |> left_join(modscen)
-
-# Code factor levels
-aggres <- mutate(aggres, 
-  cons = factor(cons, levels = names(conslist)),
-  cb = factor(cb, levels = names(cblist)),
-  df = as.numeric(str_extract(cb, "\\d+")))
+  df = as.numeric(str_extract(cb, "\\d+")),
+  n = factor(formatC(n, big.mark = ",", format = "f", digits = 0),
+    levels = formatC(dgmpars$n, big.mark = ",", format = "f", digits = 0)))
 
 #-------------------------
 # General parameters
@@ -71,7 +54,7 @@ aggres <- mutate(aggres,
 #----- Labels and specification
 
 # Default parameters
-defpars <- list(cb = "Classic", n = 10000)
+defpars <- list(cb = "Classic", n = "10,000")
 
 # Parameter labels
 parlabs <- c(cb = "Exposure specification", n = "Number of cases")
@@ -103,152 +86,227 @@ names(modshps) <- names(conslist)
 cbcol <- scico(length(cblist), palette = "lipari")
 names(cbcol) <- names(cblist)
 
+#-------------------------
+# Plot: DLNM fits
+#-------------------------
+
+#----------
+# Prepare data
+
+# Number of models
+ncons <- length(conslist)
+
+# Where to show LRF
+lrfat <- 30
+
+# Ranges
+zsurf <- c(1, 1.2)
+yov <- c(1, 1.7)
+ylrf <- c(1, 1.1)
+
+
+#----------
+# Plot
+
+# Initialise layout
+pdf("manuscript/figures/Fig2.pdf",height = 12,width = 8)
+par(mgp = c(2, 1, 0))
+layout(matrix(1:(3*ncons), ncol = 3, byrow = T))
+
+# Going through constraints
+for (i in seq_len(ncons)){
+  
+  #----- Prepare
+  
+  # Name of constraint
+  cnm <- names(conslist)[i]
+  
+  # Color
+  icol <- modcol[cnm]
+  
+  # Fit indices
+  fitind <- grep("fit", colnames(detres))
+  
+  #----- Surface
+  
+  # Select data
+  dsurf <- subset(detres, cb == defpars$cb & n == defpars$n & cons == cnm &
+      !is.na(as.numeric(lag)))
+  
+  # Prepare matrix
+  z <- matrix(dsurf$true + dsurf$bias, nrow = varres)
+  
+  # Plot surface
+  persp(x = seqvar, y = seqlag, z = exp(z), col = icol,
+    xlab = "Temperature", ylab = "Lag", zlab = "RR", zlim = zsurf,
+    main = "Exposure-lag-response surface", border = NA, shade = 1,
+    ticktype = "detailed", theta = 210, phi = 35, ltheta = 170,
+    r = sqrt(3), d = 5, cex.axis = 0.5, cex.lab = .8)
+  
+  # Add subtitle
+  mtext(cnm, cex = .6)
+  
+  #----- Overall cumulative
+  
+  # Select data
+  dov <- subset(detres, cb == defpars$cb & n == defpars$n & lag == "overall" &
+      cons == cnm)
+  
+  # Add fitted curves
+  fits <- dov[,fitind] |> data.matrix() |> exp()
+  matplot(seqvar, fits, type = "l", lty = 1, col = grey(.8), 
+    xlab = "Temperature", ylab = "RR", main = "Overall cumulative ERF",
+    ylim = yov, cex.axis = .9)
+  
+  # Add true and average
+  lines(seqvar, exp(dov$true), lwd = 3, col = 1)
+  lines(seqvar, exp(dov$true + dov$bias), lwd = 3, col = icol)
+  
+  # Add unity line
+  abline(h = 1)
+  
+  # Add subtitle
+  mtext(cnm, cex = .6)
+  box()
+  
+  #----- LRF slice
+  
+  # Select data
+  dlrf <- subset(detres, cb == defpars$cb & n == defpars$n & cons == cnm &
+      !is.na(as.numeric(lag)) & at == lrfat)
+  
+  # Add fitted curves
+  fits <- dlrf[,fitind] |> data.matrix() |> exp()
+  matplot(seqlag, fits, type = "l", lty = 1, col = grey(.8), 
+    xlab = "Lag", ylab = "RR", main = sprintf("LRF at %iC", lrfat),
+    ylim = ylrf, cex.axis = .9)
+  
+  # Add average
+  lines(seqlag, exp(dlrf$true), lwd = 4, col = 1)
+  lines(seqlag, exp(dlrf$true + dlrf$bias), lwd = 3, col = icol)
+  
+  # Add unity line
+  abline(h = 1)
+  
+  # Add subtitle
+  mtext(cnm, cex = .6)
+  box()
+}
+
+# Close
+dev.off()
 
 #-------------------------
-# Performance measures
+# Table: Performance measures of overall ERF
 #-------------------------
 
-# Some pretreatment of measures
-plotres <- mutate(aggres, mse = sqrt(mse))
+#----- Parameters
 
-# Selection
-plotres <- subset(plotres, n > 100)
+# Variables to select and arranging order
+arrvars <- c(Specification = "cb", Constraint = "cons")
 
-# Scales
-yscales <- c(absbias = "identity", empse = "identity", mse = "identity",
-  normcov = "identity")
+# Measures to display
+dispmeas <- c('Absolute bias' = "bias", "Standard Error" = "empse", 
+  RMSE = "mse", Coverage = "cov")
+
+#----- Select data for table
+
+# Select data and variables
+tabdat <- subset(detres, cb %in% c("Classic", "10 df") & n == defpars$n & 
+    at == "overall") |>
+  select(all_of(arrvars), all_of(dispmeas)) |>
+  arrange(pick(all_of(names(arrvars))))
+
+# Compute RMSE
+tabdat <- mutate(tabdat, RMSE = sqrt(RMSE))
+
+# Select best model in each scenario
+best <- reframe(tabdat, 
+  bias = abs(.data[['Absolute bias']]) == min(abs(.data[['Absolute bias']])),
+  empse = .data[['Standard Error']] == min(.data[['Standard Error']]),
+  mse = RMSE == min(RMSE), 
+  cov = abs(Coverage - .95) == min(abs(Coverage - .95)), 
+  .by = Specification)
+
+#----- Create latex table
+
+# Initialise table and add names
+tab <- kbl(tabdat[,-1], format = "latex", digits = 4, booktabs = T)
+
+# Add group row and bold for best model
+grpvar <- names(arrvars)[1]
+for (i in unique(tabdat[[grpvar]])){ 
+  tab <- pack_rows(tab, sprintf("Specification: %s", i), 
+    min(which(tabdat[[grpvar]] == i)), max(which(tabdat[[grpvar]] == i)))
+}
+
+# Add bold
+for (j in seq_along(dispmeas)) {
+  tab <- column_spec(tab, 
+    column = which(names(tabdat[,-1]) == names(dispmeas[j])), 
+    bold = best[[j + 1]])
+}
+
+# Merge some cells
+tab <- collapse_rows(tab, columns = 1, valign = "top", latex_hline = "major")
+
+# Export table
+writeLines(tab, "manuscript/figures/Tab2.txt")
+  
+#-------------------------
+# Plot: Overall versus n
+#------------------------- 
+  
+#----- Select data
+
+# Selection and management
+plotdat <- subset(detres, cb == defpars$cb & lag == "overall") |>
+  mutate(at = as.numeric(at))
+
+# Colors
+conspal <- lapply(c("Blues", "Reds", "YlOrBr", "Greens", "Greys"), \(pal){ 
+    cols <- rev(brewer.pal(length(dgmpars$n) + 2, pal)[-(1:2)])
+    names(cols) <- levels(detres$n)
+    cols
+  })
+legpal <- tail(conspal, 1)[[1]]
+conspal <- conspal[-length(conspal)]
+names(conspal) <- names(conslist)
+conspal <- unlist(conspal)
 
 #----- Create plots
 
-# Loop over parameters and measures
-plots <- foreach(p = names(defpars), 
-    .final = function(x) {names(x) <- names(defpars); x}) %:% 
-  # foreach(tp = unique(plotres$type),
-  #   .final = function(x) {names(x) <- unique(plotres$type); x}) %:% 
-  foreach(m = names(measlabs),
-     .final = function(x) {names(x) <- names(measlabs); x}) %do% {
-    
-    # Select data
-    d <- subset(plotres, type == "overall")
-    for (v in names(defpars[names(defpars) != p])) d <- filter(d, 
-      .data[[v]] == defpars[[v]])
-    
-    # Initialise plot
-    pl <- ggplot(d) + theme_bw() + 
-      theme(#panel.grid.minor = element_blank(),
-        strip.placement = "outside",
-        strip.background = element_blank(),
-        strip.text = element_text(size = 12),
-        legend.position = "bottom", legend.direction = "vertical")
-    
-    # Main delimitations of the plot
-    pl <- pl + geom_hline(yintercept = measref[m])
-    
-    # Add layers
-    pl <- pl + 
-      geom_line(aes(x = .data[[p]], y = .data[[m]], col = cons, group = cons)) +
-      geom_point(aes(x = .data[[p]], y = .data[[m]], col = cons, group = cons,
-        shape = cons))
-    
-    # Scales
-    pl <- pl + scale_colour_manual(values = modcol, name = "") + 
-      scale_shape_manual(values = modshps, name = "") # +
-      # scale_y_log10()
-    
-    # Axes
-    pl <- pl + labs(x = parlabs[p], y = measlabs[m]) + 
-      scale_y_continuous(transform = yscales[m])
-    
-    # Return
-    pl
-}
-
-#----- Put plot together
-
-# Which measures
-# meas <- c(1:3, 5)
-
-# Convert scales for number of cases
-plots[["n"]][names(measlabs)] <- lapply(plots[["n"]][names(measlabs)], 
-  \(p) p + scale_x_log10()) 
-
-# Put all together
-list_flatten(plots) |> 
-  wrap_plots(ncol = 2, guides = "collect", axes = "collect_x", byrow = F)
-
-# Save
-ggsave("manuscript/figures/Fig2.pdf", height = 8, width = 8)
-
-
-#-------------------------
-# Curve fit
-#-------------------------
-
-#----- Data selection and preparation
-
-# Select overall cumulative, and a baseline situation
-d <- subset(detres, lag == "overall" & cb == "Classic" & n > 100)
-# for (v in names(defpars)) d <- filter(d, .data[[v]] == defpars[[v]])
-
-# Create interaction for nice palette
-d <- mutate(d, n = factor(n, levels = unique(detres$n), 
-  labels = formatC(unique(detres$n), format = "f", big.mark = ",", digits = 0)),
-  ncons = interaction(cons, n))
-
-pal <- lapply(c("Blues", "Reds", "YlOrBr", "Greens"), \(x){
-    pal <- rev(brewer.pal(length(unique(d$n)) + 1, x)[-1])
-    names(pal) <- as.character(unique(d$n))
-    pal
-})
-names(pal) <- levels(d$cons)
-pal <- unlist(pal)
-
-# Scale for display
-grpal <- rev(brewer.pal(length(unique(d$n)) + 1, "Greys")[-1])
-names(grpal) <- as.character(unique(d$n))
-
-#----- Plot
-
-# Initialise and theme
-pl <- ggplot(d) + theme_bw() +
+# Initialise the plot with theme elements
+ggplot(plotdat) + theme_bw() + 
   theme(panel.grid.minor = element_blank(),
     strip.placement = "outside",
     strip.background = element_blank(),
     strip.text = element_text(size = 12),
-    legend.position = "right", legend.direction = "vertical")
-
-# facetting
-pl <- pl + facet_wrap(~ cons)
-
-# # Add sample curves
-# for (i in seq_len(nsamp)) pl <- pl + 
-#   geom_line(aes(x = at, y = exp(.data[[sprintf("fit%i", i)]])), 
-#     col = grey(.8))
-
-# Add true and average curve
-pl <- pl +
+    legend.position = "right", legend.direction = "vertical") +
+  
+  # Add line and labels
+  geom_hline(yintercept = 1, linetype = 2) + 
+  labs(x = "Temperature", y = "RR") + 
+  coord_cartesian(ylim = c(.8, 1.7)) +
+  
+  # Facet
+  facet_wrap(~ cons) + 
+  
+  # Add lines
   geom_line(aes(x = at, y = exp(true)), linewidth = 2, col = 1) +
-  geom_line(aes(x = at, y = exp(true + bias), group = n, col = ncons),
-    # linetype = factor(n), alpha = n), 
-    linewidth = 1)
-
-# Scales
-pl <- pl + scale_colour_manual(values = pal, name = "Model", guide = "none") +
+  geom_line(aes(x = at, y = exp(true + bias), group = n, 
+    col = interaction(cons, n)), 
+    linewidth = 1) + 
+  
+  # Scales
+  scale_color_manual(values = conspal, guide = "none") + 
   new_scale_colour() + 
-  geom_line(aes(x = NA, y = NA, colour = factor(n)), linewidth = 1) +
-  scale_colour_manual(values = grpal, name = parlabs["n"])
-  # scale_alpha_continuous(transform = "log10", name = parlabs["n"], 
-  #   range = rev(c(.5, 1))) + 
-  # scale_linetype(name = parlabs["n"])
-
-# Add ref line and coordinates
-pl <- pl + geom_hline(yintercept = 1, linetype = 2) +
-  coord_cartesian(ylim = c(.9, 1.75))
-  # coord_cartesian(ylim = range(exp(c(d$true, d$true + d$bias))))
-
-# Labels
-pl <- pl + labs(x = "Temperature", y = "RR")
+  geom_line(aes(x = at, y = exp(true), group = n, col = as.factor(n)),
+    alpha = 0) + 
+  scale_colour_manual(values = legpal, name = "Number of cases",
+    guide = guide_legend(override.aes = list(alpha = 1, linewidth = 1)))
 
 #----- Save
 
-ggsave("manuscript/figures/Fig3.pdf", pl, height = 5, width = 7)
+# Save
+ggsave("manuscript/figures/Fig3.pdf", height = 5, width = 7)

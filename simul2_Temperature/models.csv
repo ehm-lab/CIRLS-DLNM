@@ -1,0 +1,9 @@
+sc,cb,cons
+1,Classic,Unconstrained
+2,10 df,Unconstrained
+3,Classic,Surface:increase
+4,10 df,Surface:increase
+5,Classic,Surface:convex
+6,10 df,Surface:convex
+7,Classic,Overall:convex
+8,10 df,Overall:convex
