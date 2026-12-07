@@ -15,6 +15,7 @@ simulations/results/
 *.log
 CIRLS-DLNM_manuscript.pdf
 *.synctex.gz
+temp.tex
 
 # History files
 .Rhistory

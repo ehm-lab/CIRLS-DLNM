@@ -124,7 +124,7 @@ Throughout this section, we assume that the marginal basis functions $a_j(x)$ an
 
 \subsection{Constraining the exposure-response function} \label{sec:consERF}
 
-We start by describing how to impose constraints on the ERF $f(x)$, which is the most immediate application of constrained DLNMs. Consistently with the CIRLS framework, we represent marginal constraints on $f(x)$ through linear constraints of the form $\bm{b}_l \le \bm{C}_x\bm{\theta}_x \le \bm{b}_u$ where $\bm{C}_x$ is a $m \times v_x$ constraint matrix. The properties of B-splines exposed above allow us to expand these marginal constraints to any lag $l$ as:
+We start by describing how to impose constraints on the ERF $f(x)$, which is the most immediate application of constrained DLNMs. Consistently with the CIRLS framework, we represent marginal constraints on $f(x)$ through linear constraints of the form $\bm{c}_l \le \bm{C}_x\bm{\theta}_x \le \bm{c}_u$ where $\bm{C}_x$ is a $m \times v_x$ constraint matrix. The properties of B-splines exposed above allow us to expand these marginal constraints to any lag $l$ as:
 \begin{equation} \label{eq:crossCons}
 	\bm{c_l} \otimes \bm{1}_{v_l} \le \left(\bm{C}_x \otimes \bm{I}_{v_l}\right) \bm{\theta} \le \bm{c_u} \otimes \bm{1}_{v_l}
 \end{equation}
