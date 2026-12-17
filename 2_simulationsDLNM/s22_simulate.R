@@ -22,16 +22,16 @@ modscen <- expand.grid(cb = names(cblist), cons = names(conslist)) |>
 
 # Intialise progress
 cat("Starting simulations: ", format(Sys.time(), "%Y-%m-%d %X"), "\n", 
-  file = "simul2_Temperature/trace.txt")
+  file = "2_simulationsDLNM/trace.txt")
 
 # Prepare results folder
 unlink(respath, recursive = TRUE)
 dir.create(respath, recursive = T)
 
 # Save scenarios
-write.csv(dgmscen, "simul2_Temperature/dgm_scenarios.csv", 
+write.csv(dgmscen, "2_simulationsDLNM/dgm_scenarios.csv", 
   quote = F, row.names = F)
-write.csv(modscen, "simul2_Temperature/models.csv",
+write.csv(modscen, "2_simulationsDLNM/models.csv",
   quote = F, row.names = F)
 
 # Plan parallelisation
@@ -241,7 +241,7 @@ simures <- foreach(sc = iter(dgmscen, by = "row"), .errorhandling = "pass",
     # Trace
     cat("Completed dgm", sc$sc, "model", mod$sc, 
       format(Sys.time(), "%Y-%m-%d %X"), "\n",
-      file = "simul2_Temperature/trace.txt", append = T)
+      file = "2_simulationsDLNM/trace.txt", append = T)
     
     # Export detailed results
     write_csv_arrow(allperf, sprintf("%s/dgm%i_mod%i.csv", respath, 
@@ -256,7 +256,7 @@ simures <- foreach(sc = iter(dgmscen, by = "row"), .errorhandling = "pass",
 }
 
 # Finish line
-cat("Success!\n", file = "simul2_Temperature/trace.txt", append = T)
+cat("Success!\n", file = "2_simulationsDLNM/trace.txt", append = T)
 
 # Add names
 names(simures) <- dgmscen$sc
@@ -264,4 +264,4 @@ names(simures) <- dgmscen$sc
 # Check errors
 errind <- sapply(simures, inherits, "error")
 cat("Failed simulations: ", paste(which(errind), collapse = ", "), 
-  file = "simul2_Temperature/trace.txt", append = T)
+  file = "2_simulationsDLNM/trace.txt", append = T)

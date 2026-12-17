@@ -25,7 +25,7 @@ z <- qnorm(1 - al/2)
 nsamp <- 15
 
 # Folder to store results
-respath <- "simul1_DLM"
+respath <- "1_simulationsDLM"
 
 #--------------------
 # Data-generating mechanism

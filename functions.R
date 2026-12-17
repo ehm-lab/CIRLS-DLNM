@@ -22,5 +22,5 @@ qAIC <- function(object, k = 2, df = "edf", ...){
   phi <- summary(object)$dispersion
   
   # Compute qAIC
-  loglik + k * dfvec[df] * phi
+  loglik + k * unname(dfvec[df]) * phi
 }

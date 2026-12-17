@@ -5,7 +5,7 @@
 #
 ################################################################################
 
-source("simul2_Temperature/s21_scenarios.R")
+source("2_simulationsDLNM/s21_scenarios.R")
 
 #-------------------------
 # Read data
@@ -14,10 +14,10 @@ source("simul2_Temperature/s21_scenarios.R")
 #----- Scenarios
 
 # Read list of scenarios
-dgmscen <- read.csv("simul2_Temperature/dgm_scenarios.csv")
+dgmscen <- read.csv("2_simulationsDLNM/dgm_scenarios.csv")
 
 # Read list of models
-modscen <- read.csv("simul2_Temperature/models.csv") |>
+modscen <- read.csv("2_simulationsDLNM/models.csv") |>
   rename(model = "sc")
 
 #----- Detailed results
@@ -109,7 +109,7 @@ ylrf <- c(1, 1.1)
 # Plot
 
 # Initialise layout
-pdf("manuscript/figures/Fig2.pdf",height = 12,width = 8)
+pdf("0_manuscript/figures/Fig2.pdf",height = 12,width = 8)
 par(mgp = c(2, 1, 0))
 layout(matrix(1:(3*ncons), ncol = 3, byrow = T))
 
@@ -251,7 +251,7 @@ for (j in seq_along(dispmeas)) {
 tab <- collapse_rows(tab, columns = 1, valign = "top", latex_hline = "major")
 
 # Export table
-writeLines(tab, "manuscript/figures/Tab2.txt")
+writeLines(tab, "0_manuscript/figures/Tab2.txt")
   
 #-------------------------
 # Plot: Overall versus n
@@ -309,4 +309,4 @@ ggplot(plotdat) + theme_bw() +
 #----- Save
 
 # Save
-ggsave("manuscript/figures/Fig3.pdf", height = 5, width = 7)
+ggsave("0_manuscript/figures/Fig3.pdf", height = 5, width = 7)

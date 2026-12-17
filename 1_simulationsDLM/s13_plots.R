@@ -5,7 +5,7 @@
 #
 ################################################################################
 
-source("simul1_DLM/s11_scenarios.R")
+source("1_simulationsDLM/s11_scenarios.R")
 
 #-------------------------
 # Read data
@@ -126,7 +126,7 @@ lrfplots <- sapply(seq_along(lrfs), \(m){
 wrap_plots(lrfplots, ncol = 1)
 
 # Save
-ggsave("manuscript/figures/Fig1.pdf", height = 9, width = 10)
+ggsave("0_manuscript/figures/Fig1.pdf", height = 9, width = 10)
 
 #-------------------------
 # Table: results
@@ -200,4 +200,4 @@ for (j in seq_along(newnm)) {
 tab <- collapse_rows(tab, columns = 1, valign = "top", latex_hline = "major")
 
 # Export table
-writeLines(tab, "manuscript/figures/Tab1.txt")
+writeLines(tab, "0_manuscript/figures/Tab1.txt")

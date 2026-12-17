@@ -1,0 +1,274 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Preamble
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\documentclass{article}
+
+%%%%% Packages
+\usepackage{graphicx} % Required for inserting images
+\usepackage{authblk} % For authorship
+\usepackage{natbib} % For citations
+\usepackage{amsmath} % For maths
+\usepackage{amssymb}
+\usepackage{bm}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{xcolor}
+
+%%%%% Styles
+\bibliographystyle{plainnat}
+
+%%%%% Convenience
+\graphicspath{{figures/}} % Where figures live
+
+%%%%% Metadata
+% Title
+\title{Supplementary material to\\{\small Shape and boundary constraints for distributed lag linear and non-linear models}}
+% Date
+\date{December 2026}
+
+% Authors
+\author[1]{Pierre Masselot}
+\author[1]{Devon Nenon}
+\author[2]{Zaid Chalabi}
+\author[1]{Antonio Gasparrini}
+
+% Affiliations
+\affil[1]{Environment \& Health Modelling (EHM) Lab, Department of Public Health Environments \& Society, London School of Hygiene \& Tropical Medicine, London, UK}
+\affil[2]{UCL Institute for Environmental Design and Engineering, The Bartlett School of Environment, Energy and Resources, University College London, London, UK}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Body
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{document}
+	
+%%%%% Title page
+\maketitle
+
+\appendix
+
+\section{Constraint matrices}
+
+Here, we provide algebraic details on the constraint matrices for distributed lag nonlinear models (DLNM).
+
+\subsection{Cross-constraints} \label{sec:ERFcrossCons}
+
+In this section, we provide the development of cross-constraints matrices when the constraining is on the exposure-response function (ERF) as a case study. The same development applies when constraining the lag-response function (LRF), but we discuss the specific challenges in greater details below. 
+
+The ERF is expressed using basis functions as $f(x) = \sum_{j=1}^{v_x} a_j(x) \theta_j$. As detailed by \citet{Wood2026ShapeConstrainedAdditive}, almost any constraint on $f(x)$ can be expressed as a set of $m$ linear combinations of the coefficients. The $i^{th}$ constraint is expressed as:
+\begin{equation} \label{eq:marginalCons}
+	\sum_{j=1}^{v_x} c_{ij} \theta_j \geq \phi_i
+\end{equation}
+where the $c_j$ are a set of weights and $\phi_i$ the bound of the constraint. Without loss of generality, we only consider lower bounded constraints in the following since a constraint with an upper bound ($\sum_{j=1}^{v_x} c_{ij} \theta_j \leq \phi_i$) can be transformed to a lower bound by taking weights $-c_{ij}$ and bound $-\phi_i$.
+
+In a DLNM context, we want the constraints to be true for any lag $l$. As explained in the main manuscript and in \citet{GasparriniEtAl2010DistributedLagNonlinear}, the exposure-lag-response surface is expressed using a tensor product as:
+\begin{equation} \label{eq:tensor}
+	\begin{aligned}
+		f \cdot w(x, l) &= \sum_{j=1}^{v_x} \sum_{k=1}^{v_l} \theta_{jk} a_j(x) b_k(l) \\
+		&= \sum_{j=1}^{v_x} a_j(x) \sum_{k=1}^{v_l} b_k(l) \theta_{jk}
+	\end{aligned}
+\end{equation}
+where the $b_k(l)$ are basis functions for the LRF. 
+
+From the tensor product of Equation (\ref{eq:tensor}), the ERF at a given lag $l$ is still defined by $v_x$ coefficients where the $j^{th}$ coefficient is $\sum_{k=1}^{v_l} b_k(l) \theta_{jk}$. Therefore, to respect the constraint (\ref{eq:marginalCons}) at lag $l$, it needs to be expressed using these coefficients, that is:
+\begin{equation} \label{eq:singleCons}
+	\sum_{j=1}^{v_x} c_{ij} \sum_{k=1}^{v_l} b_k(l) \theta_{jk} \geq \phi_i
+\end{equation}
+
+When there are $m$ constraints like (\ref{eq:singleCons}), this can be efficiently written in matrix form as:
+\begin{equation} \label{eq:fullCons}
+	\bm{C}_x \bm{\Theta} \bm{b}_l = \left(\bm{C}_x \otimes \bm{b}_l^T \right) \bm{\theta} \geq \bm{\phi}
+\end{equation}
+where $\bm{C}_x$ is a $m \times v_x$ constraint matrix that contains $c_{ij}$ at row $i$ and column $j$, $\bm{\Theta}$ is a $v_x \times v_l$ matrix that contains the $\theta_{jk}$ and $\bm{\phi}$ is a vector of $m$ constraint bounds. The equality in Equation (\ref{eq:fullCons}) invokes the mixed-product property of the Kronecker product $\otimes$ and $\bm{\theta} = \text{vec}(\bm{\Theta})$ is a vector made by stacking the columns of $\bm{\Theta}$.
+
+The constraints in Equation (\ref{eq:fullCons}) are only ensured for lag $l$ which means that we need to have $L+1$ sets of such constraints as:
+\begin{equation} \label{eq:fullConsAllLags}
+	\left(\bm{C}_x \otimes \bm{B} \right) \bm{\theta} \geq \bm{\phi} \otimes \bm{1}_l
+\end{equation}
+where $\bm{B}$ is a $(L+1) \times v_l$ matrix that contains $b_k(l)$ at row $l+1$ and column $k$. 
+
+When the maximum lag $L$ is large, the number of constraints quickly grows which can make optimisation difficult and prevent inference \citep{MasselotEtAl2026ConstrainedIterativelyReweighted}. However, this constraint set can often be reduced drastically by taking advantage of specific properties of the basis functions in $\bm{b}_l$. This is what we show in the subsections below.
+
+\subsubsection{B-spline and related bases}
+
+By construction, B-splines are always: i) positive and ii) represent a partition of unity \citep[p. 96]{deBoor1978PracticalGuideSplines}, which means they act as a weighted average of the coefficients. Note that this is also true for dummy variables representing strata as B-splines of order 1. Therefore, rearranging the constraint (\ref{eq:singleCons}) as $\sum_{k=1}^{v_l} b_k(l) \sum_{j=1}^{v_x} c_{ij} \theta_{jk} \geq \phi_i$, then it is sufficient that:
+\begin{equation} \label{eq:sufficentCond}
+	\sum_{j=1}^{v_x} c_{ij} \geq \phi_i
+\end{equation}
+for all $k$. Notice that Equation (\ref{eq:sufficentCond}) does not depend on $l$ any more, which means that it will be sufficient to ensure the constraint at all $l = 0, ..., L$. This means each constraint is only expanded $v_l$ times instead of $L+1$ times. The full set of constraints is therefore expanded $v_l$ times as:
+\begin{equation} \label{eq:crossCons}
+	\left(\bm{C}_x \otimes \bm{I}_{v_l} \right) \bm{\theta} \geq \bm{\phi} \otimes \bm{1}_{v_l}
+\end{equation}
+with $\bm{I}_{v_l}$ the identity matrix of dimension $v_l$ and $\bm{1}_{v_l}$ a vector of ones. This is effectively equivalent to the cross-constraint in the main manuscript which simply splits lower and upper bounds.
+
+\subsubsection{Possibly negative bases}
+
+There are bases that don't respect the two conditions exposed above, but can nonetheless be expressed as:
+\begin{equation}
+	\bm{b}_l = \bm{H}\bm{b}_l^*
+\end{equation}
+where $\bm{b}_l^*$ has the B-splines properties of positivity and partition of unity. This is the case for the so-called natural cubic splines where $\bm{H}$ is the null space of the second derivative of $\bm{b}_l^*$ at the boundaries \citep[Supplementary materials p. 4]{WangYan2021ShapeRestrictedRegressionSplines}. Another example is custom contrasts for factor variables where $\bm{H}$ is the contrast matrix.
+
+In that case, the constraints in Equation (\ref{eq:fullCons}) become
+\begin{equation} \label{eq:consHmat}
+	\bm{C}_x \bm{\Theta} \bm{H}\bm{b}_l^* \geq \bm{\phi}
+\end{equation}
+Since $\bm{b}_l^*$ now represents B-splines (or similar), the same reasoning as in the previous section means that the constraints becomes:
+\begin{equation} \label{eq:crossConsH}
+	\left(\bm{C}_x \otimes \bm{H}^T \right) \bm{\theta} \geq \bm{\phi} \otimes \bm{1}_{h}
+\end{equation}
+where $\bm{1}_{h}$ expands the bound vector to match the number of rows of $\bm{H}$.
+
+\subsection{Extended boundary constraints}
+
+It can be useful to impose boundary constraints, not only on the ERF (or LRF), but also on its derivatives. The most immediate example is on the second derivative of the ERF with cubic B-spline basis functions, \textit{i.e.} natural cubic splines. Recall that with B-splines of order $q_x$, the $r^{th}$ derivative is
+\begin{equation} \label{eq:splineDeriv}
+	f^{(r)}(x) = {\bm{a}_x^{(q_x-r)}}^T \bm{D}^{(r)} \bm{\theta}_x
+\end{equation}
+where we add the superscript $(q_x-r)$ to the basis vector $\bm{a}_x$ to identify the order of splines. In Equation (\ref{eq:splineDeriv}), $\bm{D}^{(r)}$ is the difference matrix of order $r$. Since we still have a B-spline expansion, with only the order reduced by $r$, we have the same properties of positivity and partition of unity.
+
+From there, the boundary constraints of the main manuscript extend naturally to 
+\begin{equation} \label{eq:boundaryDerivCons}
+	\bm{C}_{bnd} \bm{D}^{(r)} \bm{\theta}_x = \bm{\phi}
+\end{equation}
+with the new constraint matrix $\bm{C}_{bnd}^{(r)} = \bm{C}_{bnd} \bm{D}^{(r)}$. Note that the number of constraints necessary in $\bm{C}_{bnd}^{(r)}$ is reduced by $r$ compared to $\bm{C}_{bnd}$.
+
+\subsection{General constraints for the lag-response function}
+
+We can use the reasoning of Section \ref{sec:ERFcrossCons} that led to Equation (\ref{eq:fullCons}) to obtain the cross-constraints for LRF as: 
+\begin{equation} \label{eq:crossConsLRF}
+	\bm{a}_x^T \bm{\Theta} \bm{C}_l^T = \left(\bm{a}_x^T \otimes \bm{C}_l \right) \bm{\theta} \geq \bm{\phi}
+\end{equation}
+where the vector $\bm{a}_x$ contains $a_k(x)$ at position $k = 1,...,v_x$. 
+
+As explained by \citet{Gasparrini2014ModelingExposureLag}, for identifiability purposes the vector $\bm{a}_x$ doesn't contain an intercept and is often centred as
+\begin{equation} \label{eq:centering}
+	\bm{a}_x = \bm{a}_x^* - \bm{a}_{x_0}
+\end{equation}
+where $x_{0}$ represents a reference point and $\bm{a}_x^*$ represents a B-spline basis or similar. This results in bases $\bm{a}_x$ that are not necessary positive for all $x$ any more, which prevents the simplification of constraints to the form in Equation (\ref{eq:crossCons}). However, this still allows the constraint at a given exposure $x$ for a given centring $x_0$. Such constraints can be defined for a grid around a value $x$ and a grid of possible centring points $x_0$ for flexibility. However, note that the grids need to be carefully chosen since this approach can result in a quickly growing number of constraints.
+
+\subsection{Specific features of cross-constraints}
+
+Figure \ref{fig:features} illustrates the different features of cross-constraints by showing he exposure-lag-response surface, overall cumulative ERF, ERF at lag 0 and ERF at lag 14 for different types of constraining. For this illustration, we generated a single dataset from the second simulation study and applied a DLNM with the 10 degrees of freedom on the exposure dimension (the rest of the specification is identical to the models in the second simulation study). 
+
+The top row shows the unconstrained model as comparison while the others consider a convexity constraint on the ERF applied different ways. The second row corresponds the full cross-constraint as initially defined in the main manuscript. In that case, all ERFs are convex, include the overall cumulative and lag-specific ones. The third row shows the overall cumulative constraint as defined in the main manuscript. Here, notice that the overall cumulative ERF is convex, but not the lag-specific ones. In the fourth row, we constrain a sub-range on the ERF dimension, that is the convexity applies only for temperature above $10^{\circ}$C. In that case, the right part of all curves is indeed convex. Finally, the fifth row applies to constraint on a sub-range of the \textit{opposite} dimension, i.e. for lags 0 to 2. Therefore, notice that the ERF at lag 0 is convex, but the ERF at lag 14 is not since it is outside the sub-range. This results in a non-convex overall cumulative ERF.
+
+\begin{figure}[ht]
+	\includegraphics[width=\textwidth]{FigS1.pdf}
+	\caption{Illustration of the different features of cross-constraints.}
+	\label{fig:features}
+\end{figure}
+
+\subsubsection{Constraining the overall cumulative ERF only}
+
+The overall cumulative ERF is obtained by summing the exposure-lag-response surface across lags. Due to the tensor product representation, it can be expressed as \citep{GasparriniArmstrong2013ReducingMetaanalysingEstimates}:
+\begin{equation} \label{eq:overall}
+	f_{ov}(x) = \bm{a}_x^T \left(\bm{I}_{v_x} \otimes \bm{1}_{L+1} \bm{B}\right) \bm{\theta}
+\end{equation}
+where $\bm{B}$ contains the basis $k$ evaluated at lag $l$ at row $l$ and column $k$, as defined in the main manuscript. Therefore, we obtain a one-dimensional smooth with reduced coefficients $\bm{\theta}^* = \left(\bm{I}_{v_x} \otimes \bm{1}_{L+1} \bm{B}\right) \bm{\theta}$. Therefore, the constraint on the ERF (as in \ref{eq:marginalCons}) is applied to reduced coefficients $\bm{\theta}^*$ and we have:
+\begin{equation} \label{eq:overallCons}
+	\bm{C}_x \bm{\theta}^* = \bm{C}_x \left(\bm{I}_{v_x} \otimes \bm{1}_{L+1} \bm{B}\right) \bm{\theta} \geq \bm{\phi}
+\end{equation}
+This means we can simply use the constraint matrix
+\begin{equation} \label{eq:overallConsMat}
+	\bm{C}_x^* = \bm{C}_x \left(\bm{I}_{v_x} \otimes \bm{1}_{L+1} \bm{B}\right)
+\end{equation}
+to constrain only the overall cumulative ERF.
+
+\section{Additional details on simulations}
+
+Here we provide additional details and formula used within the simulation studies.
+
+\subsection{Performance measures}
+
+We evaluate the fits using four performance measures: absolute bias, standard error, root mean squared error (RMSE) and coverage of the confidence intervals. Let $x_i$ ($i = 1,...,n$) correspond to a fine grid of exposure, $f(x_i)$ the true generated ERF for exposure $x_i$, and $\hat{f}^{(b)}(x_i)$ its estimate from simulation $b$ ($b = 1,..., B$). We also denote $\left[\hat{f}_{lo}^{(b)}(x_i); \hat{f}_{up}^{(b)}(x_i)\right]$ the estimated confidence interval in simulation $b$. We express the following performance measures using the ERF $f(x_i)$ but the formulas are the same when evaluating the LRF or full surface. The formulas are:
+\begin{subequations} \label{eq:perfmeasures}
+	\begin{align}
+		\text{Absolute bias} &= n^{-1}\sum_i |f(x_i) - B^{-1}\sum_b \hat{f}^{(b)}(x_i)| \\
+		\text{Standard error} &= \sqrt{n^{-1}\sum_i B^{-1}\sum_b \left(\hat{f}^{(b)}(x_i) -  n^{-1}\sum_i B^{-1}\sum_b \hat{f}^{(b)}(x_i) \right)^2} \\
+		\text{RMSE} &= \sqrt{n^{-1}\sum_i B^{-1}\sum_b \left(\hat{f}^{(b)}(x_i) - f(x_i) \right)^2} \\
+		\text{Coverage} &= n^{-1}\sum_i B^{-1}\sum_b \bm{1}\left(f(x_i) \in \left[\hat{f}_{lo}^{(b)}(x_i); \hat{f}_{up}^{(b)}(x_i)\right]\right)
+	\end{align}
+\end{subequations}
+Here, $\bm{1}()$ denotes the indicator function.
+
+\subsection{Linear DLM}
+
+The formulas for the three LRFs are:
+\begin{subequations} \label{eq:trueLRFs}
+	\begin{align}
+		\text{Short}&: w(l) = (l - 3)^2_+ \\
+		\text{Peak}&: w(l) = 1.43\phi(l) + 2 \\
+		\text{Long}&: w(l) = (l - 14)^2_+
+	\end{align}
+\end{subequations}
+where here $\phi()$ represent the standard normal probability distribution function and the notation $()_+$ represents the positive part. To control the total association, we adjust the LRF as
+\begin{equation} \label{eq:adjustedLRF}
+	w^{RR}(l) = \frac{\log(RR)w(l)}{\sum_l w(l)}
+\end{equation}
+where $RR$ is the total desired relative risk, which is set to 1.1 in the main manuscript.
+
+Table \ref{tab:resLRF} and Figure \ref{fig:DLMperfAddScenarios} show additional results on the performance measures of the LRF estimation. In all cases, the model with appropriately specified constraint has the lowest bias and RMSE. However, the model with Boundary constraint can have poor coverage. Figure \ref{fig:DLMperfAddScenarios} shows that the gain in RMSE increases when the number of cases decreases.
+
+\begin{table}[h!]
+	\caption{Bias, standard error, root mean squared error (RMSE) and coverage of each model in estimating the true LRF. For each measure and each true generated LRF, the best model is indicated by the bold font. }
+	\input{figures/TabS1.txt}
+	\label{tab:resLRF}
+\end{table}
+
+\begin{figure}[ht]
+	\includegraphics[width=\textwidth]{FigS2.pdf}
+	\caption{Root mean squared error in estimating the LRF for different true overall cumulative RR and number of generated cases.}
+	\label{fig:DLMperfAddScenarios}
+\end{figure}
+
+\subsection{DLNM}
+
+The true exposure-lag-response surface is defined as:
+\begin{equation}
+	f \cdot w(x,l) = \begin{cases}
+		\frac{\left((x-20)/2.4 \right)^{2.5}}{450} \exp(-l/0.7) & \text{if } x \geq 20 \\
+		4\left((x-20)/200 \right)^{1.5} \chi_6^2(l) & \text{otherwise}
+	\end{cases}
+\end{equation}
+where $\chi_6^2(l)$ represents the Chi-squared distribution with 6 degrees of freedom.
+
+Table \ref{tab:simDLNMfull} shows performances in estimating the full exposure-lag-response surface. Here, the Overall:convex has the lowest bias and best coverage. However, due to extremely low standard error, the wrongly constrained Surface:increase model has the lower RMSE.
+
+\begin{table}[h!]
+	\caption{Bias, standard error, root mean squared error (RMSE) and coverage of each model in estimating the full exposure-lag-response surface for two different DLNM specifications. For each measure and specification, the best model is indicated by the bold font. }
+	\input{figures/TabS2.txt}
+	\label{tab:simDLNMfull}
+\end{table}
+
+\section{Additional details on the application}
+
+The Figures below show alternative specifications and constraints for $\text{PM}_{10}$ and temperature. In each case, the other exposure keeps the main specification from the main manuscript. 
+
+Figure \ref{fig:strataDLM} shows strata with non-negative constraints. In the first case, no basis function is used, which corresponds to what is often called an "unconstrained" DLM (note the slightly different meaning from this paper). Note that the non-negativity constraint will tend to select the most important lags \citep{Meinshausen2013SignconstrainedLeastSquares}, which are 1 and 4. The second case defines strata and indicates the highest strata at lags 3 and 4. 
+
+Figure \ref{fig:complexDLNM} shows what happens when we increase the degrees of freedom in the specification of the DLNM. With the convexity constraint on the overall cumulative ERF, we obtain an ERF remarkably similar to the one in the main manuscript, illustrating how constraints can regularise the fit. We also explore a more flexible "U-shape" constraint that impose the cold part is non-increasing and the heat part non-decreasing. It results in a slightly less smooth curve, although it retains the same features of steep increase for cold and flatter increase for heat.
+
+Table \ref{tab:qAIC} shows the qAIC for the different fitted models. The lowest qAIC is for the Strata LRF, but is is on par with the main constrained model. Note that the qAIC is higher for the complex DLNMs, which is a result of higher degrees of freedom which are not fully reduced by the constraints.
+
+\begin{figure}[ht]
+	\includegraphics[width=\textwidth]{FigS3.pdf}
+	\caption{Estimated lag-response function (LRF) between mortality and $\text{PM}_{10}$ in Ancona with alternative specifications. Left shows the LRF for a model with no basis functions (one coefficient for each lag) and a non-negativity constraint. Right shows a stratified model (breaks at lags 1, 3 and 5) with a non-negativity constraint.}
+	\label{fig:strataDLM}
+\end{figure}
+
+\begin{figure}[ht]
+	\includegraphics[width=\textwidth]{FigS4.pdf}
+	\caption{Estimated overall cumulative exposure-response function (ERF) between mortality and temperature in Ancona with a cross-basis which includes 10 degrees of freedom on the exposure dimension. Left shows a convexity constraint and right shows a non-increasing constraint for temperature below $15^{\circ}$ and a non-decreasing constraint for temperatures above $25^{\circ}$.}
+	\label{fig:complexDLNM}
+\end{figure}
+
+\begin{table}[h!]
+	\caption{Quasi-Akaike Information Criterion (qAIC) for the various models fitted on mortality from Ancona.}
+	\input{figures/TabS3.txt}
+	\label{tab:qAIC}
+\end{table}
+
+\bibliography{bibliography}
+
+\end{document} 

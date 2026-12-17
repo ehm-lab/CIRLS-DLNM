@@ -1,0 +1,30 @@
+
+\begin{tabular}[t]{l>{}r>{}r>{}r>{}r}
+\toprule
+Model & Bias ($\times$100) & Standard Error ($\times$100) & RMSE ($\times$100) & Coverage\\
+\midrule
+\addlinespace[0.3em]
+\multicolumn{5}{l}{\textbf{Estimate: Short}}\\
+\hspace{1em}Unconstrained & 0.2984 & 1.6812 & 0.4070 & \textbf{0.9450}\\
+\cmidrule{1-5}
+\hspace{1em}Boundary & \textbf{0.1166} & \textbf{1.6468} & \textbf{0.2789} & 0.7051\\
+\cmidrule{1-5}
+\hspace{1em}Decreasing & 0.1969 & 1.6503 & 0.3019 & 0.9184\\
+\cmidrule{1-5}
+\addlinespace[0.3em]
+\multicolumn{5}{l}{\textbf{Estimate: Peak}}\\
+\hspace{1em}Unconstrained & 0.3265 & 1.0304 & 0.4463 & \textbf{0.9210}\\
+\cmidrule{1-5}
+\hspace{1em}Boundary & \textbf{0.1907} & 1.0632 & \textbf{0.3868} & 0.4497\\
+\cmidrule{1-5}
+\hspace{1em}Decreasing & 0.3876 & \textbf{0.8838} & 0.5326 & 0.6486\\
+\cmidrule{1-5}
+\addlinespace[0.3em]
+\multicolumn{5}{l}{\textbf{Estimate: Long}}\\
+\hspace{1em}Unconstrained & 0.2953 & 0.7124 & 0.4049 & \textbf{0.9485}\\
+\cmidrule{1-5}
+\hspace{1em}Boundary & 0.3696 & 0.9040 & 0.5050 & 0.2157\\
+\cmidrule{1-5}
+\hspace{1em}Decreasing & \textbf{0.1986} & \textbf{0.6659} & \textbf{0.2730} & 0.8914\\
+\bottomrule
+\end{tabular}

@@ -77,7 +77,7 @@ for (j in seq_along(newnm)) {
 tab <- collapse_rows(tab, columns = 1, valign = "top", latex_hline = "major")
 
 # Export table
-# writeLines(tab, "manuscript/figures/supTab1.txt")
+writeLines(tab, "0_manuscript/figures/TabS1.txt")
 
 #-------------------------
 # Plot of perf for different scenarios
@@ -102,7 +102,7 @@ pl <- ggplot(aggdat) + theme_bw() +
     legend.position = "right", legend.direction = "vertical") +
   
   # Add labels
-  labs(x = "Number of cases", y = "RR")
+  labs(x = "Number of cases", y = "RMSE")
 
 #----- For each LRF, create plots separately
 
@@ -154,5 +154,5 @@ plno <- pl +
 #----- Put together and save
 
 wrap_plots(c(list(plno), lrfplots), ncol = 1)
-
+ggsave("0_manuscript/figures/FigS2.pdf", height = 10, width = 7)
   

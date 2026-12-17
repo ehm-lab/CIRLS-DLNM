@@ -24,7 +24,7 @@ z <- qnorm(1 - al/2)
 nsamp <- 15
 
 # Where to save results
-respath <- "simul2_Temperature/results"
+respath <- "2_simulationsDLNM/results"
 
 #--------------------
 # Data-generating mechanism

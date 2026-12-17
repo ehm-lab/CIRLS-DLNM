@@ -1,0 +1,14 @@
+
+\begin{tabular}[t]{l>{}rr}
+\toprule
+Model & qAIC & df\\
+\midrule
+Unconstrained & 4383.8 & 66.0\\
+Main constrained & 4378.8 & 62.2\\
+Positive LRF & 4380.9 & 64.4\\
+Strata LRF & \textbf{4378.4} & 62.5\\
+Complex convex & 4396.0 & 84.6\\
+\addlinespace
+Complex U-shaped & 4394.1 & 84.7\\
+\bottomrule
+\end{tabular}
