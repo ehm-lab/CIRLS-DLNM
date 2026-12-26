@@ -23,7 +23,7 @@
 
 %%%%% Metadata
 % Title
-\title{Supplementary material to\\{\small Shape and boundary constraints for distributed lag linear and non-linear models}}
+\title{Supplementary material to:\\{Shape and boundary constraints for distributed lag linear and non-linear models}}
 % Date
 \date{December 2026}
 
@@ -103,7 +103,7 @@ with $\bm{I}_{v_l}$ the identity matrix of dimension $v_l$ and $\bm{1}_{v_l}$ a 
 
 \subsubsection{Possibly negative bases}
 
-There are bases that don't respect the two conditions exposed above, but can nonetheless be expressed as:
+There are bases that do not respect the two conditions exposed above, but can nonetheless be expressed as:
 \begin{equation}
 	\bm{b}_l = \bm{H}\bm{b}_l^*
 \end{equation}
@@ -149,7 +149,7 @@ where $x_{0}$ represents a reference point and $\bm{a}_x^*$ represents a B-splin
 
 \subsection{Specific features of cross-constraints}
 
-Figure \ref{fig:features} illustrates the different features of cross-constraints by showing he exposure-lag-response surface, overall cumulative ERF, ERF at lag 0 and ERF at lag 14 for different types of constraining. For this illustration, we generated a single dataset from the second simulation study and applied a DLNM with the 10 degrees of freedom on the exposure dimension (the rest of the specification is identical to the models in the second simulation study). 
+Figure \ref{fig:features} illustrates the different features of cross-constraints by showing he exposure-lag-response surface, overall cumulative ERF, ERF at lag 0, and ERF at lag 14 for different types of constraining. For this illustration, we generated a single dataset from the second simulation study and applied a DLNM with the 10 degrees of freedom on the exposure dimension (the rest of the specification is identical to the models in the second simulation study). 
 
 The top row shows the unconstrained model as comparison while the others consider a convexity constraint on the ERF applied different ways. The second row corresponds the full cross-constraint as initially defined in the main manuscript. In that case, all ERFs are convex, include the overall cumulative and lag-specific ones. The third row shows the overall cumulative constraint as defined in the main manuscript. Here, notice that the overall cumulative ERF is convex, but not the lag-specific ones. In the fourth row, we constrain a sub-range on the ERF dimension, that is the convexity applies only for temperature above $10^{\circ}$C. In that case, the right part of all curves is indeed convex. Finally, the fifth row applies to constraint on a sub-range of the \textit{opposite} dimension, i.e. for lags 0 to 2. Therefore, notice that the ERF at lag 0 is convex, but the ERF at lag 14 is not since it is outside the sub-range. This results in a non-convex overall cumulative ERF.
 
@@ -208,7 +208,7 @@ where here $\phi()$ represent the standard normal probability distribution funct
 \end{equation}
 where $RR$ is the total desired relative risk, which is set to 1.1 in the main manuscript.
 
-Table \ref{tab:resLRF} and Figure \ref{fig:DLMperfAddScenarios} show additional results on the performance measures of the LRF estimation. In all cases, the model with appropriately specified constraint has the lowest bias and RMSE. However, the model with Boundary constraint can have poor coverage. Figure \ref{fig:DLMperfAddScenarios} shows that the gain in RMSE increases when the number of cases decreases.
+While Table 1 in the main manuscript shows performances in estimating the overall cumulative RR, Table \ref{tab:resLRF} provides aggregated performances in estimating the the full LRF. In all cases, the model with appropriately specified constraint has the lowest bias and RMSE. However, the model with Boundary constraint can have poor coverage. Figure \ref{fig:DLMperfAddScenarios} shows that the gain in RMSE increases when the number of cases decreases.
 
 \begin{table}[h!]
 	\caption{Bias, standard error, root mean squared error (RMSE) and coverage of each model in estimating the true LRF. For each measure and each true generated LRF, the best model is indicated by the bold font. }
