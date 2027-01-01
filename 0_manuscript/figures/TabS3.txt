@@ -1,14 +1,22 @@
 
-\begin{tabular}[t]{l>{}rr}
+\begin{tabular}[t]{l>{}r>{}r>{}r}
 \toprule
-Model & qAIC & df\\
+Constraint & Absolute bias & Standard Error & RMSE\\
 \midrule
-Unconstrained & 4383.8 & 66.0\\
-Main constrained & 4378.8 & 62.2\\
-Positive LRF & 4380.9 & 64.4\\
-Strata LRF & \textbf{4378.4} & 62.5\\
-Complex convex & 4396.0 & 84.6\\
-\addlinespace
-Complex U-shaped & 4394.1 & 84.7\\
+\addlinespace[0.3em]
+\multicolumn{4}{l}{\textbf{Specification: Classic}}\\
+\hspace{1em}Unconstrained & \textbf{0.1928} & 4.1689 & 4.1730\\
+\cmidrule{1-4}
+\hspace{1em}Surface:convex & 1.6490 & \textbf{2.9012} & \textbf{3.3368}\\
+\cmidrule{1-4}
+\hspace{1em}Overall:convex & 0.2020 & 4.0051 & 4.0098\\
+\cmidrule{1-4}
+\addlinespace[0.3em]
+\multicolumn{4}{l}{\textbf{Specification: 10 df}}\\
+\hspace{1em}Unconstrained & 5.2244 & 7.3941 & 9.0530\\
+\cmidrule{1-4}
+\hspace{1em}Surface:convex & 1.8060 & \textbf{3.3203} & \textbf{3.7794}\\
+\cmidrule{1-4}
+\hspace{1em}Overall:convex & \textbf{0.0680} & 4.5319 & 4.5319\\
 \bottomrule
 \end{tabular}

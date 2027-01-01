@@ -160,15 +160,14 @@ mtext("Convex", cex = .8, line = .9, padj = 0)
 box()
 
 #------------------
-# Deacresing then increasing
+# Decreasing then increasing
 #------------------
 
 #----- Fit model
 
 # Constraint
 consushp <- ~ bound(dlp, dim = "lag") + 
-  shape(cbcomp, dim = "var", shape = "inc", overall = T, range = c(25, Inf)) + 
-  shape(cbcomp, dim = "var", shape = "dec", overall = T, range = c(-Inf, 15))
+  shape(cbcomp, dim = "var", shape = "inc", overall = T, range = c(25, Inf))
 
 # Fit model
 ushpm <- glm(compform, data = d, family = "quasipoisson", 
@@ -204,6 +203,93 @@ box()
 dev.print(pdf, file = "0_manuscript/figures/FigS4.pdf", width = 7, height = 4)
 
 ##########################################
+# Constraint on lag of temperature
+##########################################
+
+#----- Create the constraint matrix
+# Decreasing LRF at 95th percentile
+
+# Marginal basis for temperature
+varbasis <- do.call(dlnm::onebasis, c(list(x = per["95.0%"]), 
+  attr(cbt, "argvar")))
+
+# Center the basis by a grid of centering values
+cengrid <- seq(10, 20, 2)
+cenbases <- sapply(cengrid, \(cen) scale(varbasis, center = do.call(
+    dlnm::onebasis, c(list(x = cen), attr(cbt, "argvar"))), scale = F)
+  ) |> t()
+
+# Create constraint matrix for lag
+lagvec <- seq(0, 21, by = 1)
+lagbasis <- do.call(dlnm::onebasis, c(list(x = lagvec), attr(cbt, "arglag")))
+Clag <- shapeConstr(lagbasis, shape = "dec")
+
+# Create full constraint matrix
+Cmat <- cenbases %x% Clag$Cmat
+
+#----- Fit constrained model
+
+# Fit model with constraint matrix (no constraint on pollutant)
+# We use the matrix interface for easier constraint
+lrfm <- glm(modform, data = d, family = "quasipoisson", 
+  method = "cirls.fit", Cmat = list(cbt = Cmat))
+
+# Compute surface and center at MMT
+Xpred <- dlnm:::mkXpred(type = "cb", basis = cbt, at = per, predvar = per,
+  predlag = lagvec, cen = 0)
+ind <- grep("cbt", names(coef(lrfm)))
+matfit <- matrix(Xpred %*% coef(lrfm)[ind], length(per), length(lagvec))
+cen <- per[mmtind][which.min(rowSums(matfit)[mmtind])]
+Xpredcen <- dlnm:::mkXpred(type = "cb", basis = cbt, at = per, predvar = per,
+  predlag = lagvec, cen = cen)
+matfit <- matrix(Xpredcen %*% coef(lrfm)[ind], length(per), length(lagvec))
+
+# Extract LRF at 95th percentile
+lrf95 <- matfit[per == per["95.0%"],]
+
+# Extract EDF and qAIC
+lrfdf <- edf(lrfm)[3]
+lrfaic <- qAIC(lrfm)
+
+#----- Plot
+
+# Layout for two plots
+layout(t(1:2))
+
+# Plot unconstrained
+plot(ucp, ptype = "slice", var = per["95.0%"], 
+  xlab = "Lag", ylab = "RR",
+  col = modpal[1], lwd = 3, 
+  cex.axis = .8, cex.lab = .9, cex.main = 1,
+  ci = "bars", type = "p", pch = 16,
+  ci.arg = list(col = modpal[2], lwd = 1.5),
+  main = "Lag-response function\nat 95th percentile")
+
+# Add constrained
+points(lagvec + .2, exp(lrf95), col = modpal[2], pch = 15)
+
+# Add legend
+legend("topright", legend = c("Unconstrained", "Decreasing"), pch = c(16, 15),
+  col = modpal, horiz = F, bty = "n", cex = .6)
+
+# New plot of overall cumulative
+plot(ucp, ptype = "overall", ylim = ovtlim, col = modpal[1], lwd = 3, 
+  xlab = "Temperature (C)", ylab = "RR",
+  cex.axis = .8, cex.lab = .9, cex.main = 1,
+  ci.arg = list(col = adjustcolor(modpal[1], alpha = .2)),
+  main = "Overall cumulative ERF")
+
+# Add from the constrained model
+lines(per, exp(rowSums(matfit)), lwd = 3, lty = 2, col = modpal[2])
+
+# Add legend
+legend("topright", legend = c("Unconstrained", "LRF Decreasing"), lty = 1:2,
+  col = modpal, horiz = F, bty = "n", lwd = 2, cex = .6)
+
+# Save
+dev.print(pdf, file = "0_manuscript/figures/FigS5.pdf", width = 7, height = 4)
+
+##########################################
 # Collate AICs
 ##########################################
 
@@ -212,7 +298,8 @@ dev.print(pdf, file = "0_manuscript/figures/FigS4.pdf", width = 7, height = 4)
 # Put into list
 qaicvec <- list(Unconstrained = c(uaic, udf), "Main constrained" = c(caic, cdf), 
   "Positive LRF" = c(posaic, posdf), "Strata LRF" = c(strataic, stratdf), 
-  "Complex convex" = c(cvxaic, cvxdf), "Complex U-shaped" = c(ushpaic, ushpdf))
+  "Complex convex" = c(cvxaic, cvxdf), "Complex U-shaped" = c(ushpaic, ushpdf),
+  "Decreasing heat LRF" = c(lrfaic, lrfdf))
 
 # Data.frame
 qaicdf <- lapply(qaicvec, \(x) as.data.frame(unname(t(x)))) |> 
@@ -228,6 +315,6 @@ tab <- kbl(qaicdf, format = "latex", digits = 1, booktabs = T)
 tab <- column_spec(tab, column = 2, bold = qaicdf$qAIC == min(qaicdf$qAIC))
 
 # Save
-writeLines(tab, "0_manuscript/figures/TabS3.txt")
+writeLines(tab, "0_manuscript/figures/TabS4.txt")
 
 

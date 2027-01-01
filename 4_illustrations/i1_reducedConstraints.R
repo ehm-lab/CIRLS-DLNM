@@ -77,7 +77,7 @@ chm <- glm(y ~ cb, family = "poisson", method = "cirls.fit",
   cons = ~ shape(cb, shape = "cvx", odrng = c(0, 2)))
 
 # Predict surface
-cp[["Sub-domain opposite: lags 0 to 2"]] <- crosspred(cb, chm, cen = cen)
+cp[["Perpendicular: lags 0 to 2"]] <- crosspred(cb, chm, cen = cen)
 
 
 

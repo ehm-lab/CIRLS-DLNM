@@ -201,14 +201,19 @@ simures <- foreach(sc = iter(dgmscen, by = "row"), .errorhandling = "pass",
     
     #----- Centering (because why not)
     
+    # Restriction on centering
+    cenrng <- quantile(X, c(.25, .99), na.rm = T)
+    indrng <- between(seqvar, cenrng[1], cenrng[2])
+    
     # Overall index
-    ind <- detperf$lag == "overall"
+    indov <- detperf$lag == "overall"
     
     # Extract centering
-    cenres <- apply(cmres$fit[ind,], 2, which.min) |> 
+    cenind <- apply(cmres$fit[indov,][indrng,], 2, which.min) |> 
       lapply(\(x) ifelse(length(x) == 0, NA, x)) |> unlist()
     
     # Compute difference with true centering
+    cenres <- seqvar[indrng][cenind]
     cendiff <- cenres - cen
     
     # Compute performance measures
@@ -222,8 +227,8 @@ simures <- foreach(sc = iter(dgmscen, by = "row"), .errorhandling = "pass",
       bias_se = sqrt(var(cendiff, na.rm = T) / nok),
         
       # Standard error
-      empse = sd(cenres, na.rm = T),
-      empse_se = sd(cenres, na.rm = T) / sqrt(2 * (nok - 1)),
+      empse = sd(cendiff, na.rm = T),
+      empse_se = sd(cendiff, na.rm = T) / sqrt(2 * (nok - 1)),
         
       # MSE
       mse = mean(cendiff^2, na.rm = T),

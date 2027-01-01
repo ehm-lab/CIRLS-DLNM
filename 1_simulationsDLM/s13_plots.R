@@ -46,14 +46,9 @@ rrpl <- 1.1
 fac <- 100
 
 # Color palette
-# colpals <- list(
-#   Short = c(Unconstrained = 4, Bound = 3, Decreasing = 3),
-#   Peak = c(Unconstrained = 4, Bound = 3, Decreasing = 2),
-#   Long = c(Unconstrained = 4, Bound = 2, Decreasing = 3)
-# )
-pal <- c(scico(1, begin = 0.4, end = 0.4, pal = "cork"), # Uncons
-  scico(1, begin = 0.7, end = 0.7, pal = "cork"), # Good
-  scico(1, begin = 0.8, end = 0.8, pal = "vik")) # Bad
+pal <- mapply(\(pal, i) brewer.pal(9, pal)[i], 
+  c("Blues", "Greens", "Reds"), c(4, 7, 6))
+pal <- unname(pal)
 
 # Shape palette
 pchs <- seq_along(conslist) + 14; names(pchs) <- names(conslist)

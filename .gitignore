@@ -13,7 +13,9 @@ simulations/results/
 *.bbl
 *.blg
 *.log
+*.out
 CIRLS-DLNM_manuscript.pdf
+CIRLS-DLNM_supplement.pdf
 *.synctex.gz
 temp.tex
 
